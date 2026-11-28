@@ -84,7 +84,7 @@
     "scripts/public-projects/nats-payload.json": "637e3485302117f4a8039145aefd2a5021620c693b43bf8fff312724620b6fd7",
     "scripts/public-projects/nats.py": "c49dd76a7828e64d90b20c371c47ad5ecb5b41c2b6b52ac3901c57a898064a1a",
     "scripts/public-projects/test_nats.py": "d602aa63d9924b5b92459aa85adbac0a944a6e2b644b386ba5c8179d913d7cf4",
-    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "d4cea25cf36028bb980eaa74ab0352c246bb1b6063b3b47e18c9c8072afcd41f",
+    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "bbbd34bbe7ac6d6ebd395daec628cb872dfa0752a8993acf2d85f70751dd5554",
     "src/main/java/com/specdriven/regression/contract/ContractBaselineService.java": "1119cfb0d59c1353a6a6aa65d76c2a81f2ab583ce22bcb76ec882bed8ab7ea7c",
     "src/main/java/com/specdriven/regression/contract/ResultDocumentReader.java": "ce920ae467378054d15782d1945cffa900281d3bb9d0e1370f79372620998e09",
     "src/main/java/com/specdriven/regression/contract/v03/adapter/NatsV03Adapter.java": "9f10f70d3f42db7fc11499930ff42c385e8725de8ef7618735ee14f76e09b05b",
@@ -118,7 +118,7 @@
     "src/main/java/com/specdriven/regression/application/SuiteReporting.java": "c3ef7ec5ead1957e83de0e2d5dec320e87e45887b6c7518b0ba00d5f640fdf6f",
     "src/main/java/com/specdriven/regression/cli/DriverDiagnostics.java": "00dec84febf55d6260fd97f71c2e8fc867494e442989eae1e7d1848dae7a2727",
     "src/main/java/com/specdriven/regression/cli/LegacyProjectCommands.java": "21c70bd0c6007fcf236870e22fc7dedd07752bfc04af1a1ae5e6c4a7b3532e14",
-    "src/main/java/com/specdriven/regression/cli/ReportOutput.java": "2eef0272fa74cac18698f1e290bedf63c41596df42c6633fa0c1957162ce3115",
+    "src/main/java/com/specdriven/regression/cli/ReportOutput.java": "a23237a3cd363fc8788504fe8fc05464cefdc12489fc16816cedf947031cd214",
     "src/main/java/com/specdriven/regression/contract/v03/V03ExecutionPlanBuilder.java": "9b704a7c0f8738cbd35c547cbab351b154bd8431f3c329210faf90c40a239378",
     "src/main/java/com/specdriven/regression/contract/v03/V03SuiteMetadata.java": "5c4caee5bb8c77c0e7c08734655759e68d10e58801658574ec3c305c974db3b3",
     "src/main/java/com/specdriven/regression/report/RunTraceabilityIndex.java": "b1e833d025db62782f8e6d446d11d438b2a840d150e2b9d3e6e76568a304fe84"
