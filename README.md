@@ -16,11 +16,16 @@ java -jar "$jar" validate --suite samples/00-getting-started/golden_e2e/suite_ma
 java -jar "$jar" run --suite samples/00-getting-started/golden_e2e/suite_manifest.yaml --profile local_v03
 # Pass the result_json path printed by run.
 java -jar "$jar" report --result <generated_result_json>
+# Optional: write a self-contained, read-only HTML evidence report.
+java -jar "$jar" report --result <generated_result_json> --format html --out target/evidence-report.html
+java -jar "$jar" explain --failure-code <failure_code>
+# Optional: create a fixed REST, CLI or JDBC suite skeleton in a new directory.
+java -jar "$jar" init-suite --provider rest_client --out new-regression-suite
 ```
 
 ## Public Interface
 
-The supported runtime commands are `validate`, `run`, `report`, `validate-evidence`, and `doctor drivers`. [User guide](docs/09-operations/test_framework_user_guide.md) · [Legacy v0.2 interface](docs/02-architecture/contracts/framework_usage_interface.v0.2.md)
+The supported runtime commands are `validate`, `run`, `report`, `validate-evidence`, `explain`, `init-suite`, and `doctor drivers`. [User guide](docs/09-operations/test_framework_user_guide.md) · [Legacy v0.2 interface](docs/02-architecture/contracts/framework_usage_interface.v0.2.md)
 
 ## Provider Support
 
