@@ -47,19 +47,26 @@ public final class SuiteReporting {
     }
 
     public record Report(ReportResult result, EvidenceValidationResult evidence, CanonicalCoverageReportResult coverage,
-            List<Map<String, Object>> timings, Map<String, Object> summary, RuntimeException coverageFailure) {
+            List<Map<String, Object>> timings, Map<String, Object> summary, RuntimeException coverageFailure,
+            Map<String, Object> canonicalDocument) {
+        public Report(ReportResult result, EvidenceValidationResult evidence, CanonicalCoverageReportResult coverage,
+                List<Map<String, Object>> timings, Map<String, Object> summary, RuntimeException coverageFailure) {
+            this(result, evidence, coverage, timings, summary, coverageFailure, Map.of());
+        }
+
         public boolean invalidEvidence() {
             return (evidence != null && !evidence.valid()) || (coverage != null && !coverage.valid());
         }
     }
 
     public Report report(Path root, Path resultPath, CoverageInputs inputs) {
-        ReportResult result = baseline.report(resultPath);
+        var validated = baseline.readReport(resultPath);
+        ReportResult result = validated.result();
         if (!result.valid()) return new Report(result, null, null, List.of(), Map.of(), null);
 
         EvidenceValidationResult evidenceResult = evidence.hasEvidenceIndexReference(resultPath)
                 ? evidence.validateResult(resultPath) : null;
-        Map<String, Object> document = readResultMap(resultPath);
+        Map<String, Object> document = validated.fields();
         CanonicalCoverageReportResult coverage = null;
         if (!result.suiteId().isBlank() && (inputs.requested() || !legacyCoverage(document))) {
             try {
@@ -85,7 +92,7 @@ public final class SuiteReporting {
             }
         }
         boolean invalid = (evidenceResult != null && !evidenceResult.valid()) || (coverage != null && !coverage.valid());
-        return new Report(result, evidenceResult, coverage, invalid ? List.of() : stepTimings(document), suiteSummaryForReport(resultPath), null);
+        return new Report(result, evidenceResult, coverage, invalid ? List.of() : stepTimings(document), suiteSummaryForReport(resultPath, document), null, document);
     }
 
     private boolean legacyCoverage(Map<String, Object> document) {
@@ -122,7 +129,14 @@ public final class SuiteReporting {
 
     public Map<String, Object> suiteSummaryForReport(Path resultJson) {
         try {
-            Map<String, Object> result = readResultMap(resultJson);
+            return suiteSummaryForReport(resultJson, readResultMap(resultJson));
+        } catch (RuntimeException error) {
+            return Map.of();
+        }
+    }
+
+    private Map<String, Object> suiteSummaryForReport(Path resultJson, Map<String, Object> result) {
+        try {
             if (!"v0.3".equals(stringValue(result.get("result_contract_version")))) return Map.of();
             String ref = stringValue(result.get("suite_summary_ref"));
             if (ref.isBlank()) return Map.of();

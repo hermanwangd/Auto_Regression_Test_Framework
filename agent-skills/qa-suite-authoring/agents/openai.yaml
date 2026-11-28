@@ -1,0 +1,4 @@
+interface:
+  display_name: "QA Suite Authoring"
+  short_description: "Prepare reviewable regression suite proposals."
+  default_prompt: "Use $qa-suite-authoring to prepare a suite proposal with source refs, gaps, and explicit owner review; do not approve or execute drafts."

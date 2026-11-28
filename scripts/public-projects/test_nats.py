@@ -127,6 +127,14 @@ class NatsHarnessBoundaryTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "independently supplied"):
                 nats.validate_policy(pin)
 
+    def test_ci_pipelines_pin_the_reviewed_policy_and_sources(self):
+        for workflow in (".github/workflows/local-product-tests.yml", "azure-pipelines.yml"):
+            with self.subTest(workflow=workflow):
+                pins = [line.split(":", 1)[1].strip() for line in (nats.ROOT / workflow).read_text().splitlines()
+                        if line.strip().startswith("NATS_CI_POLICY_SHA256:")]
+                self.assertEqual(len(pins), 1)
+                nats.validate_policy(pins[0])
+
     def test_low_disk_stops_before_execution(self):
         with mock.patch.object(nats.shutil, "disk_usage", return_value=SimpleNamespace(free=nats.MIN_FREE - 1)):
             with self.assertRaisesRegex(ValueError, "5 GiB"):
