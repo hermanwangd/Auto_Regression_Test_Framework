@@ -851,7 +851,11 @@ public class EvidenceHardeningService {
                 maskingPassed,
                 providerSummaries,
                 failedEvidenceSummary,
-                List.copyOf(findings));
+                List.copyOf(findings),
+                findings.isEmpty() ? entries.stream()
+                        .map(entry -> new IndexedEvidence(entry.evidenceId(), entry.evidenceType(),
+                                entry.testCaseId(), entry.filePath(), entry.status()))
+                        .toList() : List.of());
     }
 
     private EvidenceValidationResult emptyResult(boolean valid, Path resultJson, List<ContractFinding> findings) {
@@ -1084,8 +1088,20 @@ public class EvidenceHardeningService {
             boolean maskingPassed,
             List<ProviderEvidenceSummary> providerEvidenceSummary,
             List<String> failedEvidenceSummary,
-            List<ContractFinding> findings) {
+            List<ContractFinding> findings,
+            @com.fasterxml.jackson.annotation.JsonIgnore List<IndexedEvidence> indexedFiles) {
+        public EvidenceValidationResult(boolean valid, String suiteId, String batchId, String runId,
+                int testCount, int passCount, int failCount, int blockedCount, int skippedCount,
+                Path evidenceDir, int missingEvidenceCount, int failedEvidenceCount, boolean maskingPassed,
+                List<ProviderEvidenceSummary> providerEvidenceSummary, List<String> failedEvidenceSummary,
+                List<ContractFinding> findings) {
+            this(valid, suiteId, batchId, runId, testCount, passCount, failCount, blockedCount, skippedCount,
+                    evidenceDir, missingEvidenceCount, failedEvidenceCount, maskingPassed,
+                    providerEvidenceSummary, failedEvidenceSummary, findings, List.of());
+        }
     }
+
+    public record IndexedEvidence(String id, String type, String testCaseId, String filePath, String status) {}
 
     public record ProviderEvidenceSummary(
             String providerType,

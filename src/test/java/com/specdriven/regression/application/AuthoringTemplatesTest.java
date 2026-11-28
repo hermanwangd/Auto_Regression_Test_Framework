@@ -39,6 +39,17 @@ class AuthoringTemplatesTest {
         assertThat(dryRun.exit()).as(dryRun.stdout() + dryRun.stderr()).isZero();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"jdbc", "rest_client", "cli_process"})
+    void preservesSuiteIdsThatYamlMightCoerce(String provider) throws Exception {
+        Path directory = tempDir.resolve("numeric-id");
+        new AuthoringTemplates().create(provider, "00123", directory);
+        try (var reader = Files.newBufferedReader(directory.resolve("suite_manifest.yaml"))) {
+            java.util.Map<?, ?> manifest = new org.yaml.snakeyaml.Yaml().load(reader);
+            assertThat(manifest.get("suite_id")).isEqualTo("00123");
+        }
+    }
+
     @Test
     void initSuiteCliReportsCreatedSuiteAndNextStep() {
         Path suite = tempDir.resolve("cli-created");

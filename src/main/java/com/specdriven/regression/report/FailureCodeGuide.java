@@ -78,7 +78,7 @@ public final class FailureCodeGuide {
     private FailureCodeGuide() {}
 
     public static Optional<Explanation> find(String code) {
-        return Optional.ofNullable(ENTRIES.get(code));
+        return code == null ? Optional.empty() : Optional.ofNullable(ENTRIES.get(code));
     }
 
     public static int explain(String code, PrintStream out, PrintStream err) {

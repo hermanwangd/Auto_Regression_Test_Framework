@@ -23,6 +23,7 @@ class QaSuiteAuthoringSkillTest {
                 .contains("unresolved_gaps:")
                 .contains("validation_status: not_run|passed|failed")
                 .contains("Never overwrite approved tests")
+                .contains("Set `status: draft` explicitly")
                 .contains("Do not set `status: active`")
                 .contains("Drafts must not bypass lifecycle gates")
                 .contains("Never print raw secrets")

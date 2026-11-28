@@ -2,17 +2,21 @@ package com.specdriven.regression.report;
 
 import com.specdriven.regression.application.SuiteReporting;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.specdriven.regression.contract.ResultDocumentReader;
+import com.specdriven.regression.contract.v03.V03OutputRedactor;
 import com.specdriven.regression.evidence.EvidenceHardeningService.EvidenceValidationResult;
+import com.specdriven.regression.evidence.EvidenceHardeningService.IndexedEvidence;
+import com.specdriven.regression.provider.ProviderDataYaml;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,6 +25,7 @@ import java.util.Map;
 public final class HtmlReportWriter {
 
     private static final int MAX_VALUE_CHARS = 4096;
+    private static final int MAX_ASSERTION_BYTES = 256 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private HtmlReportWriter() {}
@@ -28,17 +33,44 @@ public final class HtmlReportWriter {
     public static void write(Path resultPath, SuiteReporting.Report observation, Path output) throws IOException {
         Path source = resultPath.toAbsolutePath().normalize();
         Path target = output.toAbsolutePath().normalize();
-        if (source.equals(target) || Files.exists(target) && Files.isSameFile(source, target))
-            throw new IllegalArgumentException("HTML output must not overwrite the canonical result.");
-        if (Files.isSymbolicLink(target)) throw new IllegalArgumentException("HTML output must not be a symbolic link.");
-        if (Files.isDirectory(target)) throw new IllegalArgumentException("HTML output must be a file path.");
-        Map<String, Object> document = ResultDocumentReader.read(source).fields();
         Path parent = target.getParent();
         if (parent == null) throw new IllegalArgumentException("HTML output must have a parent directory.");
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+            throw new FileAlreadyExistsException(target.toString());
+        }
+        String html;
+        if (observation.evidence() != null && !observation.evidence().maskingPassed()) {
+            html = """
+                    <!doctype html><html lang="en"><head><meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
+                    <title>Evidence masking failed</title></head><body>
+                    <h1>Evidence masking failed</h1><p>Report details were withheld.
+                    Correct the masking findings and regenerate the report.</p></body></html>
+                    """;
+        } else {
+            Map<String, Object> document = map(new V03OutputRedactor().redactValue(observation.canonicalDocument()));
+            html = render(source, document, observation, parent);
+        }
+        requireUnlinkedPath(parent);
         Files.createDirectories(parent);
-        String html = render(source, document, observation, parent);
-        Files.writeString(target, html, StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+        requireUnlinkedPath(parent);
+        var writer = Files.newBufferedWriter(target, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+        try (writer) {
+            writer.write(html);
+        } catch (IOException incomplete) {
+            Files.deleteIfExists(target);
+            throw incomplete;
+        }
+    }
+
+    private static void requireUnlinkedPath(Path path) {
+        for (Path component = path; component != null; component = component.getParent()) {
+            if (Files.isSymbolicLink(component)) {
+                throw new IllegalArgumentException("HTML output must not use a symbolic-link path.");
+            }
+        }
     }
 
     private static String render(Path resultPath, Map<String, Object> document,
@@ -48,6 +80,9 @@ public final class HtmlReportWriter {
         String run = text(document.get("run_id"));
         String status = text(document.get("status"));
         List<Map<String, Object>> tests = rows(document.get("test_results"));
+        List<Map<String, Object>> steps = rows(document.get("steps"));
+        if (steps.isEmpty()) steps = rows(document.get("step_results"));
+        Map<String, IndexedEvidence> indexedFiles = indexedEvidence(observation.evidence());
         Map<String, Long> counts = counts(tests, document.get("test_count"));
         html.append("""
                 <!doctype html>
@@ -96,7 +131,7 @@ public final class HtmlReportWriter {
             html.append("<p class=\"empty\">沒有 primary failure。這不代表未執行環境已獲驗證。</p>\n");
         }
         List<Map<String, Object>> failedTests = tests.stream()
-                .filter(test -> "failed".equals(text(test.get("status")))).toList();
+                .filter(test -> List.of("failed", "blocked").contains(text(test.get("status")))).toList();
         if (!failedTests.isEmpty()) {
             html.append("<h3>Affected cases</h3><ul class=\"evidence-list\">");
             for (Map<String, Object> test : failedTests) {
@@ -106,12 +141,35 @@ public final class HtmlReportWriter {
             html.append("</ul>\n");
         }
         List<Map<String, Object>> cleanupFailures = rows(document.get("cleanup_failures"));
+        if (cleanupFailures.isEmpty()) cleanupFailures = rows(failure.get("cleanup_failures"));
+        Map<String, Object> legacyCleanup = map(failure.get("cleanup_failure"));
+        if (cleanupFailures.isEmpty() && !legacyCleanup.isEmpty()) cleanupFailures = List.of(legacyCleanup);
         if (!cleanupFailures.isEmpty()) {
+            Map<List<String>, String> cleanupStatuses = new LinkedHashMap<>();
+            for (Map<String, Object> step : steps) {
+                if ("cleanup".equals(step.get("phase"))) {
+                    cleanupStatuses.put(List.of(text(step.get("test_case_id")), text(step.get("id"))),
+                            text(step.get("status")));
+                }
+            }
             html.append("<h3>Cleanup failures（與 primary failure 分開）</h3><ul class=\"evidence-list\">");
             for (Map<String, Object> cleanup : cleanupFailures) {
-                html.append("<li><code>").append(escape(text(cleanup.get("step_id")))).append("</code> ")
-                        .append(badge(text(cleanup.getOrDefault("status", "failed")))).append(" ")
-                        .append(escape(text(cleanup.get("failure_code")))).append("</li>");
+                String recorded = cleanupStatuses.getOrDefault(
+                        List.of(text(cleanup.get("test_case_id")), text(cleanup.get("step_id"))), "failed");
+                html.append("<li>").append(badge(text(cleanup.getOrDefault("status", recorded))))
+                        .append("<dl class=\"detail-grid\">");
+                if (cleanup.containsKey("step_id")) fact(html, "Step", cleanup.get("step_id"));
+                if (cleanup.containsKey("test_case_id")) fact(html, "Case", cleanup.get("test_case_id"));
+                String code = firstText(cleanup, "failure_code", "code");
+                fact(html, "Code", code);
+                fact(html, "Reason", firstText(cleanup, "reason", "message"));
+                if (cleanup.containsKey("owner_action")) fact(html, "Owner action", cleanup.get("owner_action"));
+                FailureCodeGuide.find(code).ifPresent(explanation -> {
+                    fact(html, "Meaning", explanation.meaning());
+                    fact(html, "Next action", explanation.nextAction());
+                    fact(html, "Reference", explanation.reference());
+                });
+                html.append("</dl></li>");
             }
             html.append("</ul>\n");
         }
@@ -120,15 +178,21 @@ public final class HtmlReportWriter {
         if (!failedVerifications.isEmpty()) {
             html.append("<h3>Expected／actual（bounded view）</h3>");
             for (Map<String, Object> verification : failedVerifications) {
+                Map<String, Object> details = new LinkedHashMap<>(assertionEvidence(
+                        resultPath, observation.evidence(), indexedFiles, verification));
+                details.putAll(verification);
                 html.append("<details class=\"verification\"><summary>")
                         .append(escape(text(verification.get("id")))).append(" — ")
                         .append(escape(text(verification.get("type")))).append("</summary>\n");
                 html.append("<dl class=\"detail-grid\">");
                 fact(html, "Failure code", verification.get("failure_code"));
-                fact(html, "Diff summary", firstText(verification, "diff_summary", "diff", "failure_detail", "reason", "message"));
+                fact(html, "Diff summary", firstText(details, "diff_summary", "diff", "failure_detail",
+                        "evaluation_error", "reason", "summary", "message"));
+                if (!text(details.get("expected_ref")).isBlank()) fact(html, "Expected reference", details.get("expected_ref"));
+                if (!text(details.get("actual_ref")).isBlank()) fact(html, "Actual reference", details.get("actual_ref"));
                 html.append("</dl>");
-                valueBlock(html, "Expected", firstValue(verification, "expected", "expected_value", "expectedResult", "expected_result"));
-                valueBlock(html, "Actual", firstValue(verification, "actual", "actual_value", "actualResult", "actual_result"));
+                valueBlock(html, "Expected", details, "expected", "expected_value", "expectedResult", "expected_result");
+                valueBlock(html, "Actual", details, "actual", "masked_actual_sample", "actual_value", "actualResult", "actual_result");
                 html.append("</details>\n");
             }
         }
@@ -155,26 +219,42 @@ public final class HtmlReportWriter {
             html.append("<p class=\"empty\">沒有 case-level result rows。</p>\n");
         } else {
             html.append("<div class=\"table-wrap\"><table><thead><tr><th>Test case</th><th>Status</th><th>Profile</th><th>Providers</th></tr></thead><tbody>");
+            Map<List<String>, LinkedHashSet<String>> providersByCase = new LinkedHashMap<>();
+            for (Map<String, Object> provider : rows(document.get("provider_results"))) {
+                String name = firstText(provider, "provider_id", "provider_type");
+                if (!name.isBlank()) {
+                    for (Object id : list(provider.get("test_case_ids"))) {
+                        List<String> key = List.of(text(provider.get("suite_path")), text(id));
+                        providersByCase.computeIfAbsent(key, ignored -> new LinkedHashSet<>()).add(name);
+                    }
+                }
+            }
             for (Map<String, Object> test : tests) {
+                String providers = joinValues(test.get("provider_ids"));
+                if (providers.isBlank()) {
+                    var names = providersByCase.get(List.of(text(test.get("suite_path")), text(test.get("test_case_id"))));
+                    if (names != null) providers = String.join(", ", names);
+                }
                 html.append("<tr><td data-label=\"Test case\" class=\"code\">").append(escape(text(test.get("test_case_id")))).append("</td><td data-label=\"Status\">")
                         .append(badge(text(test.get("status")))).append("</td><td data-label=\"Profile\">")
                         .append(escape(text(test.get("profile")))).append("</td><td data-label=\"Providers\">")
-                        .append(escape(joinValues(test.get("provider_ids")))).append("</td></tr>");
+                        .append(escape(providers)).append("</td></tr>");
             }
             html.append("</tbody></table></div>\n");
         }
         html.append("</section>\n");
 
         html.append("<section id=\"steps\"><h2>Provider steps</h2>\n");
-        List<Map<String, Object>> steps = rows(document.get("steps"));
-        if (steps.isEmpty()) steps = rows(document.get("step_results"));
         if (steps.isEmpty()) {
             html.append("<p class=\"empty\">沒有 provider step metadata。</p>\n");
         } else {
-            html.append("<div class=\"table-wrap\"><table><thead><tr><th>Phase</th><th>Step</th><th>Operation</th><th>Status</th><th>Duration</th></tr></thead><tbody>");
+            html.append("<div class=\"table-wrap\"><table><thead><tr><th>Case</th><th>Phase</th><th>Step</th><th>Target</th><th>Operation</th><th>Status</th><th>Duration</th></tr></thead><tbody>");
             for (Map<String, Object> step : steps) {
-                html.append("<tr><td data-label=\"Phase\">").append(escape(text(step.get("phase")))).append("</td><td data-label=\"Step\" class=\"code\">")
-                        .append(escape(text(step.get("id")))).append("</td><td data-label=\"Operation\">")
+                html.append("<tr><td data-label=\"Case\">").append(escape(text(step.get("test_case_id"))))
+                        .append("</td><td data-label=\"Phase\">").append(escape(text(step.get("phase"))))
+                        .append("</td><td data-label=\"Step\" class=\"code\">").append(escape(text(step.get("id"))))
+                        .append("</td><td data-label=\"Target\">").append(escape(text(step.get("target"))))
+                        .append("</td><td data-label=\"Operation\">")
                         .append(escape(text(step.get("operation")))).append("</td><td data-label=\"Status\">")
                         .append(badge(text(step.get("status")))).append("</td><td data-label=\"Duration\">")
                         .append(escape(duration(step.get("duration_ms")))).append("</td></tr>");
@@ -184,19 +264,22 @@ public final class HtmlReportWriter {
         html.append("</section>\n");
 
         html.append("<section id=\"evidence\"><h2>Evidence</h2>\n");
-        List<String> evidence = new ArrayList<>();
+        var evidence = new LinkedHashSet<String>();
         String index = text(document.get("evidence_index_ref"));
         if (!index.isBlank()) evidence.add(index);
         for (Object value : list(document.get("evidence_refs"))) {
             String ref = text(value);
-            if (!ref.isBlank() && !evidence.contains(ref)) evidence.add(ref);
+            if (!ref.isBlank()) evidence.add(ref);
         }
         if (evidence.isEmpty()) {
             html.append("<p class=\"empty\">沒有 evidence references。</p>\n");
         } else {
             html.append("<ul class=\"evidence-list\">");
             for (String ref : evidence) {
-                html.append("<li>").append(link(ref, resultPath, outputParent)).append("</li>\n");
+                IndexedEvidence entry = indexedFiles.get(ref);
+                Path base = entry == null ? resultPath.getParent() : observation.evidence().evidenceDir();
+                String fileRef = entry == null ? ref : entry.filePath();
+                html.append("<li>").append(link(ref, fileRef, base, resultPath, outputParent)).append("</li>\n");
             }
             html.append("</ul><p class=\"note\">只有實際存在且位於 canonical result 目錄內的檔案會顯示為連結。</p>\n");
         }
@@ -277,20 +360,73 @@ public final class HtmlReportWriter {
         return String.join(", ", values);
     }
 
-    private static String link(String reference, Path resultPath, Path outputParent) {
-        String escaped = escape(reference);
-        if (reference.isBlank() || reference.contains("\\") || reference.chars().anyMatch(Character::isISOControl)
-                || reference.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*")) {
-            return "<code>" + escaped + "</code>";
+    private static Map<String, IndexedEvidence> indexedEvidence(EvidenceValidationResult evidence) {
+        if (evidence == null || !evidence.valid() || !evidence.maskingPassed()) return Map.of();
+        Map<String, IndexedEvidence> files = new LinkedHashMap<>();
+        for (IndexedEvidence entry : evidence.indexedFiles()) {
+            files.put(entry.id(), entry);
+            files.put("evidence://" + entry.id(), entry);
+            files.put(entry.filePath(), entry);
         }
+        return files;
+    }
+
+    private static Map<String, Object> assertionEvidence(Path result, EvidenceValidationResult evidence,
+            Map<String, IndexedEvidence> files, Map<String, Object> verification) {
+        String ref = firstText(verification, "evidence_ref", "assertion_evidence_ref");
+        IndexedEvidence entry = files.get(ref);
+        if (entry == null || !"assertion_diff".equals(entry.type()) || !"failed".equals(entry.status())) return Map.of();
+        if (verification.containsKey("test_case_id") && !entry.testCaseId().equals(verification.get("test_case_id"))) return Map.of();
         try {
-            Path sourceRoot = resultPath.toRealPath().getParent();
-            Path candidate = sourceRoot.resolve(reference).normalize();
-            if (!candidate.startsWith(sourceRoot)) return "<code>" + escaped + "</code>";
-            if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) return "<code>" + escaped + "</code>";
-            Path file = candidate.toRealPath();
-            if (!file.startsWith(sourceRoot)) return "<code>" + escaped + "</code>";
-            String relative = outputParent.relativize(file).toString().replace(file.getFileSystem().getSeparator(), "/");
+            Path file = confinedFile(result, evidence.evidenceDir(), entry.filePath());
+            byte[] bytes = readAssertion(file);
+            Object parsed = file.toString().endsWith(".json") ? JSON.readValue(bytes, Object.class)
+                    : ProviderDataYaml.createForAssertionEvidence().load(new String(bytes, StandardCharsets.UTF_8));
+            Map<String, Object> fields = map(parsed);
+            if (fields.containsKey("assertion_id") && !fields.get("assertion_id").equals(verification.get("id"))) return Map.of();
+            Map<String, Object> details = new LinkedHashMap<>(map(new V03OutputRedactor().redactValue(fields)));
+            IndexedEvidence diff = files.get(text(verification.get("diff_ref")));
+            if (diff != null && "assertion_diff".equals(diff.type()) && diff.testCaseId().equals(entry.testCaseId())
+                    && diff.filePath().endsWith(".diff")) {
+                try {
+                    byte[] recorded = readAssertion(confinedFile(result, evidence.evidenceDir(), diff.filePath()));
+                    details.put("diff_summary", new V03OutputRedactor().redactMessage(new String(recorded, StandardCharsets.UTF_8)));
+                } catch (IOException unavailable) {
+                    // The recorded summary and masked actual sample remain available.
+                }
+            }
+            return details;
+        } catch (IOException | RuntimeException unavailable) {
+            return Map.of();
+        }
+    }
+
+    private static byte[] readAssertion(Path file) throws IOException {
+        try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = input.readNBytes(MAX_ASSERTION_BYTES + 1);
+            if (bytes.length > MAX_ASSERTION_BYTES) throw new IOException("Assertion preview exceeds the input limit");
+            return bytes;
+        }
+    }
+
+    private static Path confinedFile(Path result, Path base, String ref) throws IOException {
+        if (ref.isBlank() || ref.contains("\\") || ref.chars().anyMatch(Character::isISOControl)
+                || ref.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*") || Path.of(ref).isAbsolute())
+            throw new IOException("Invalid evidence reference");
+        Path root = result.toRealPath().getParent();
+        Path candidate = base.resolve(ref).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Evidence file is unavailable");
+        Path real = candidate.toRealPath();
+        if (!real.startsWith(root)) throw new IOException("Evidence lies outside the result directory");
+        return real;
+    }
+
+    private static String link(String label, String fileRef, Path base, Path resultPath, Path outputParent) {
+        String escaped = escape(label);
+        try {
+            Path file = confinedFile(resultPath, base, fileRef);
+            String relative = outputParent.toRealPath().relativize(file).toString().replace(file.getFileSystem().getSeparator(), "/");
+            if (relative.split("/", 2)[0].contains(":")) relative = "./" + relative;
             String href = new URI(null, null, relative, null).toASCIIString();
             return "<a href=\"" + escape(href) + "\">" + escaped + "</a>";
         } catch (Exception unavailable) {
@@ -298,9 +434,14 @@ public final class HtmlReportWriter {
         }
     }
 
-    private static void valueBlock(StringBuilder html, String label, Object value) {
-        if (value == null) return;
-        html.append("<h4>").append(label).append("</h4><pre>").append(escape(bounded(value))).append("</pre>\n");
+    private static void valueBlock(StringBuilder html, String label, Map<String, Object> fields, String... keys) {
+        for (String key : keys) {
+            if (fields.containsKey(key)) {
+                html.append("<h4>").append(label).append("</h4><pre>")
+                        .append(escape(bounded(fields.get(key)))).append("</pre>\n");
+                return;
+            }
+        }
     }
 
     private static Object firstValue(Map<String, Object> document, String... keys) {

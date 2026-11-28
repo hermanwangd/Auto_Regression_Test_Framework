@@ -13,6 +13,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,6 +24,11 @@ class HtmlReportCommandTest {
 
     @TempDir
     Path tempDir;
+
+    @BeforeEach
+    void usePhysicalTempDirectory() throws IOException {
+        tempDir = tempDir.toRealPath();
+    }
 
     @Test
     void validResultProducesSelfContainedHtmlReport() throws Exception {
@@ -153,6 +159,7 @@ class HtmlReportCommandTest {
                 "--out", report.toString());
 
         assertThat(result.exit()).as(result.stderr() + result.stdout()).isZero();
+        assertThat(result.stdout()).contains("report_status: unindexed");
         String html = Files.readString(report);
         assertThat(html.indexOf("id=\"failures\"")).isLessThan(html.indexOf("class=\"overview\""));
         assertThat(html)

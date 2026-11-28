@@ -71,13 +71,14 @@ final class ReportOutput {
                 HtmlReportWriter.write(resolvedResult, observation, htmlOutput);
             } catch (IOException | RuntimeException error) {
                 err.println("html_report_status: failed");
-                err.println("owner_action: Check the HTML output path and write permissions.");
+                err.println("owner_action: Choose a new HTML output file under a writable directory without symbolic links.");
                 return 1;
             }
             out.println("html_report: " + htmlOutput.toAbsolutePath().normalize());
-            out.println("report_status: " + (evidenceInvalid
-                    ? "invalid"
-                    : ("passed".equals(result.status()) ? "review_ready" : "review_ready_with_failures")));
+            String status = "unindexed";
+            if (evidenceInvalid) status = "invalid";
+            else if (evidenceResult != null) status = "passed".equals(result.status()) ? "review_ready" : "review_ready_with_failures";
+            out.println("report_status: " + status);
             return evidenceInvalid ? 1 : 0;
         }
         if ("json".equals(format)) {

@@ -230,55 +230,33 @@ public class ContractBaselineService {
         return new V03ExecutionPlanBuilder(this).build(suiteManifest, profile);
     }
 
+    public record ReportDocument(ReportResult result, Map<String, Object> fields) {}
+
     public ReportResult report(Path resultJson) {
+        return readReport(resultJson).result();
+    }
+
+    /** Carries the exact parsed document used for validation into report rendering. */
+    public ReportDocument readReport(Path resultJson) {
         if (!Files.isRegularFile(resultJson)) {
-            return new ReportResult(false, false, "", "", "", "", "", "", 0, 0, false, List.of(), List.of(
-                    new ContractFinding(
-                            resultJson.toString(),
-                            "result",
-                            "missing_result_json",
-                            "",
-                            "",
-                            "",
-                            "",
-                            "Provide an existing standard result JSON file.")));
+            return invalidReport(resultJson, false, "missing_result_json", "Provide an existing standard result JSON file.");
         }
         Map<String, Object> result;
         try {
             result = ResultDocumentReader.read(resultJson).fields();
         } catch (IOException | RuntimeException e) {
-            return new ReportResult(false, false, "", "", "", "", "", "", 0, 0, false, List.of(), List.of(
-                    new ContractFinding(
-                            resultJson.toString(),
-                            "result",
-                            "invalid_result_json",
-                            "",
-                            "",
-                            "",
-                            "",
-                            "Fix malformed result JSON before reporting.")));
+            return invalidReport(resultJson, false, "invalid_result_json", "Fix malformed result JSON before reporting.");
         }
         if (result.isEmpty()) {
-            return new ReportResult(false, false, "", "", "", "", "", "", 0, 0, false, List.of(), List.of(
-                    new ContractFinding(
-                            resultJson.toString(),
-                            "result",
-                            "invalid_result_json",
-                            "",
-                            "",
-                            "",
-                            "",
-                            "Use a JSON object as the standard result.")));
+            return invalidReport(resultJson, false, "invalid_result_json", "Use a JSON object as the standard result.");
         }
         boolean legacySummary = legacySummaryAdapter.supports(result);
         if (legacySummary) {
             try {
                 result = legacySummaryAdapter.adapt(result);
             } catch (IllegalArgumentException error) {
-                return new ReportResult(false, true, "", "", "", "", "", "", 0, 0, false, List.of(), List.of(
-                        new ContractFinding(
-                                resultJson.toString(), "result", "invalid_legacy_suite_summary", "", "", "", "",
-                                "Repair the legacy summary or report from a canonical v0.3 result.json.")));
+                return invalidReport(resultJson, true, "invalid_legacy_suite_summary",
+                        "Repair the legacy summary or report from a canonical v0.3 result.json.");
             }
         }
         List<ContractFinding> findings = new ArrayList<>();
@@ -367,7 +345,7 @@ public class ContractBaselineService {
                     "",
                     "Mark contract-baseline provider results as framework evidence only."));
         }
-        return new ReportResult(
+        ReportResult report = new ReportResult(
                 findings.isEmpty(),
                 !findings.isEmpty(),
                 suiteId,
@@ -381,6 +359,13 @@ public class ContractBaselineService {
                 releaseEvidenceEligible,
                 failedVerifySummary,
                 List.copyOf(findings));
+        return new ReportDocument(report, report.valid() ? java.util.Collections.unmodifiableMap(result) : Map.of());
+    }
+
+    private ReportDocument invalidReport(Path path, boolean blocked, String reason, String action) {
+        ContractFinding finding = new ContractFinding(path.toString(), "result", reason, "", "", "", "", action);
+        return new ReportDocument(new ReportResult(false, blocked, "", "", "", "", "", "", 0, 0, false,
+                List.of(), List.of(finding)), Map.of());
     }
 
     private List<ContractFinding> validateSuiteSummaryForReport(Path resultJson, Map<String, Object> result) {

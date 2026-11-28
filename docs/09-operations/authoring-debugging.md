@@ -71,7 +71,7 @@ regress report \
   --out target/evidence-report.html
 ```
 
-HTML requires `--out`. Existing text, YAML and JSON behavior is unchanged.
+HTML requires a new output file at `--out`. Existing text, YAML and JSON behavior is unchanged.
 
 The report contains:
 
@@ -84,7 +84,7 @@ The report contains:
 
 The report is self-contained and uses no JavaScript or external assets. Content is HTML-escaped. Evidence references become links only when the target exists and remains under the canonical result directory. The output must not overwrite the source result or use a symbolic-link path.
 
-An invalid canonical result is not rendered. Evidence-invalid results may still produce a useful report, but the command exits non-zero and does not claim review readiness.
+Legacy results without an evidence index display `report_status: unindexed`. An invalid canonical result is not rendered. Evidence-invalid results may still produce a useful report, but the command exits non-zero and does not claim review readiness.
 
 ## 5. Use qa-agent only for proposals
 

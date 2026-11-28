@@ -302,7 +302,7 @@ public class RegressionCommand {
         var observation = reporting.report(root, resolvedResult, new SuiteReporting.CoverageInputs(
                 options.get("--coverage-dir"), options.get("--coverage-catalog"), options.get("--coverage-selection"),
                 options.get("--coverage-authority"), options.get("--expected-coverage-authority-sha256")));
-        Path htmlOutput = options.get("--out") == null ? null : root.resolve(options.get("--out")).normalize();
+        Path htmlOutput = "html".equals(format) ? root.resolve(options.get("--out")).normalize() : null;
         return reportOutput.render(observation, resolvedResult, format, htmlOutput, out, err);
     }
 
