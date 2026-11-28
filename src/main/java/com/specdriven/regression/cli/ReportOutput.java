@@ -9,6 +9,8 @@ import com.specdriven.regression.contract.ContractBaselineService.ContractFindin
 import com.specdriven.regression.contract.ContractBaselineService.ReportResult;
 import com.specdriven.regression.evidence.EvidenceHardeningService.EvidenceValidationResult;
 import com.specdriven.regression.evidence.EvidenceHardeningService.ProviderEvidenceSummary;
+import com.specdriven.regression.report.HtmlReportWriter;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -22,7 +24,8 @@ final class ReportOutput {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
-    int render(SuiteReporting.Report observation, Path resolvedResult, String format, PrintStream out, PrintStream err) {
+    int render(SuiteReporting.Report observation, Path resolvedResult, String format, Path htmlOutput,
+            PrintStream out, PrintStream err) {
         ReportResult result = observation.result();
         if (!result.valid() && result.findings().stream().anyMatch(finding -> "missing_result_json".equals(finding.reason()))) {
             if ("json".equals(format)) {
@@ -59,6 +62,24 @@ final class ReportOutput {
         var coverage = observation.coverage();
         boolean evidenceInvalid = observation.invalidEvidence();
         var timings = observation.timings();
+        if ("html".equals(format)) {
+            if (htmlOutput == null) {
+                err.println("Missing required option: --out");
+                return 2;
+            }
+            try {
+                HtmlReportWriter.write(resolvedResult, observation, htmlOutput);
+            } catch (IOException | RuntimeException error) {
+                err.println("html_report_status: failed");
+                err.println("owner_action: Check the HTML output path and write permissions.");
+                return 1;
+            }
+            out.println("html_report: " + htmlOutput.toAbsolutePath().normalize());
+            out.println("report_status: " + (evidenceInvalid
+                    ? "invalid"
+                    : ("passed".equals(result.status()) ? "review_ready" : "review_ready_with_failures")));
+            return evidenceInvalid ? 1 : 0;
+        }
         if ("json".equals(format)) {
             Map<String, Object> report = jsonReport(result, evidenceResult);
             addSuiteSummaryReportFields(report, observation.summary());
