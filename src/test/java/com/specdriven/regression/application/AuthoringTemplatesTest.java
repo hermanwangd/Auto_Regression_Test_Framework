@@ -56,6 +56,24 @@ class AuthoringTemplatesTest {
     }
 
     @Test
+    void initSuiteCliCoversUsageConflictAndWriteFailurePaths() throws Exception {
+        Path existing = Files.createDirectory(tempDir.resolve("already-present"));
+        Path parentFile = Files.writeString(tempDir.resolve("not-a-directory"), "x");
+
+        assertThat(execute("init-suite").exit()).isEqualTo(2);
+        assertThat(execute("init-suite", "--provider", "rest_client").exit()).isEqualTo(2);
+        assertThat(execute("init-suite", "--out", tempDir.resolve("missing-provider").toString()).exit()).isEqualTo(2);
+        assertThat(execute("init-suite", "--provider", "unknown", "--out", tempDir.resolve("unknown").toString()).exit())
+                .isEqualTo(2);
+        assertThat(execute("init-suite", "--provider", "rest_client", "--out", existing.toString()).exit())
+                .isEqualTo(2);
+        CommandResult writeFailure = execute("init-suite", "--provider", "rest_client", "--out",
+                parentFile.resolve("child").toString());
+        assertThat(writeFailure.exit()).isEqualTo(1);
+        assertThat(writeFailure.stderr()).contains("scaffold_status: failed");
+    }
+
+    @Test
     void existingDirectoryAndInvalidInputsFailWithoutWriting() {
         AuthoringTemplates templates = new AuthoringTemplates();
         Path existing = tempDir.resolve("existing");
