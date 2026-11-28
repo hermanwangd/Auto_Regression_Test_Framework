@@ -1,6 +1,7 @@
 package com.specdriven.regression.cli;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.specdriven.regression.application.AuthoringTemplates;
 import com.specdriven.regression.application.SuiteExecution;
 import com.specdriven.regression.application.SuiteExecution.StatusCounts;
 import com.specdriven.regression.application.SuiteExecution.SuiteRuntimeResult;
@@ -28,6 +29,7 @@ import com.specdriven.regression.producttest.ProductTestHandoffService.Invocatio
 import com.specdriven.regression.provider.ProviderContractResolver;
 import com.specdriven.regression.readiness.AcIntakeService;
 import com.specdriven.regression.report.CoverageReportService;
+import com.specdriven.regression.report.FailureCodeGuide;
 import com.specdriven.regression.testcase.TestCaseLifecycleService;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -46,15 +48,18 @@ public class RegressionCommand {
             "--driver-dir",
             "--driver-path",
             "--env",
+            "--failure-code",
             "--format",
             "--mode",
             "--package-type",
+            "--provider",
             "--profile",
             "--root",
             "--rp-id",
             "--run-id",
             "--result",
             "--suite",
+            "--suite-id",
             "--tag",
             "--test-case", "--review-input", "--selection-receipt", "--out");
 
@@ -144,12 +149,14 @@ public class RegressionCommand {
             case "generate-tests" -> project.generateTests(root, options, out, err);
             case "draft-expected-results" -> project.draftExpectedResults(root, options, out, err);
             case "validate" -> validate(root, options, out, err);
+            case "init-suite" -> initSuite(root, options, out, err);
             case "validate-evidence" -> validateEvidence(root, options, out, err);
             case "prepare-product-test-handoff" -> prepareProductTestHandoff(root, options, out, err);
             case "run" -> runRegression(root, options, out, err);
             case "report" -> options.containsKey("--result") ? reportResult(root, options, out, err)
                     : project.report(root, options, out, err);
             case "doctor" -> doctor(args, root, options, out, err);
+            case "explain" -> FailureCodeGuide.explain(options.get("--failure-code"), out, err);
             default -> {
                 err.println("Unknown command: " + command);
                 yield 2;
@@ -162,11 +169,13 @@ public class RegressionCommand {
         out.println("commands:");
         out.println("  build-info --format json");
         out.println("  validate --suite <suite_manifest> [--profile <profile>]");
+        out.println("  init-suite --provider <rest_client|cli_process|jdbc> --out <new_directory> [--suite-id <suite_id>]");
         out.println("  run --suite <suite_manifest> --profile <profile> [--test-case <id>] [--driver-path <jar>] [--driver-dir <dir>]");
         out.println("  run --suite <suite_manifest> --dry-run [--profile <profile>] [--test-case <id>]");
-        out.println("  report --result <result_json> [--format text|yaml|json] [--coverage-dir <dir>] [--coverage-catalog <json>] [--coverage-selection <json>] [--coverage-authority <json> --expected-coverage-authority-sha256 <sha256>]");
+        out.println("  report --result <result_json> [--format text|yaml|json|html] [--out <report.html>] [--coverage-dir <dir>] [--coverage-catalog <json>] [--coverage-selection <json>] [--coverage-authority <json> --expected-coverage-authority-sha256 <sha256>]");
         out.println("  validate-evidence --result <result_json>");
         out.println("  doctor drivers [--driver-path <jar>] [--driver-dir <dir>]");
+        out.println("  explain --failure-code <failure_code>");
         out.println("  prepare-product-test-handoff --suite <manifest> --profile <id> --review-input <json> --out <json> [--selection-receipt <json>]");
     }
 
@@ -177,9 +186,11 @@ public class RegressionCommand {
                 out.println("       regress run --suite <suite_manifest> --dry-run [--profile <profile>] [--test-case <id>]");
             }
             case "validate" -> out.println("usage: regress validate --suite <suite_manifest> [--profile <profile>]");
-            case "report" -> out.println("usage: regress report --result <result_json> [--format text|yaml|json] [--coverage-dir <dir>] [--coverage-catalog <json>] [--coverage-selection <json>] [--coverage-authority <json> --expected-coverage-authority-sha256 <sha256>]");
+            case "init-suite" -> out.println("usage: regress init-suite --provider <rest_client|cli_process|jdbc> --out <new_directory> [--suite-id <suite_id>]");
+            case "report" -> out.println("usage: regress report --result <result_json> [--format text|yaml|json|html] [--out <report.html>] [--coverage-dir <dir>] [--coverage-catalog <json>] [--coverage-selection <json>] [--coverage-authority <json> --expected-coverage-authority-sha256 <sha256>]");
             case "validate-evidence" -> out.println("usage: regress validate-evidence --result <result_json>");
             case "doctor" -> out.println("usage: regress doctor drivers [--driver-path <jar>] [--driver-dir <dir>]");
+            case "explain" -> out.println("usage: regress explain --failure-code <failure_code>");
             default -> printGeneralUsage(out);
         }
     }
@@ -197,6 +208,30 @@ public class RegressionCommand {
         }
         return DriverDiagnostics.doctorDrivers(root, options, out);
     }
+    private int initSuite(Path root, Map<String, String> options, PrintStream out, PrintStream err) {
+        String provider = requiredOption(options, "--provider", err);
+        String output = requiredOption(options, "--out", err);
+        if (provider == null || output == null) return 2;
+        try {
+            AuthoringTemplates.InitResult result = new AuthoringTemplates().create(
+                    provider, options.get("--suite-id"), root.resolve(output).normalize());
+            out.println("scaffold_status: created");
+            out.println("provider_type: " + result.provider());
+            out.println("suite_id: " + result.suiteId());
+            out.println("suite_dir: " + result.directory());
+            out.println("file_count: " + result.fileCount());
+            out.println("next_step: Run validate, then run --dry-run before any provider execution.");
+            return 0;
+        } catch (IllegalArgumentException error) {
+            err.println(error.getMessage());
+            return 2;
+        } catch (IOException error) {
+            err.println("scaffold_status: failed");
+            err.println("owner_action: Check the output parent directory and write permissions.");
+            return 1;
+        }
+    }
+
     private int validate(Path root, Map<String, String> options, PrintStream out, PrintStream err) {
         String suite = requiredOption(options, "--suite", err);
         if (suite == null) {
@@ -255,15 +290,20 @@ public class RegressionCommand {
             return 2;
         }
         String format = options.getOrDefault("--format", "text");
-        if (!List.of("text", "yaml", "json").contains(format)) {
+        if (!List.of("text", "yaml", "json", "html").contains(format)) {
             err.println("Unsupported --format: " + format);
+            return 2;
+        }
+        if ("html".equals(format) && (options.get("--out") == null || options.get("--out").isBlank())) {
+            err.println("Missing required option: --out");
             return 2;
         }
         Path resolvedResult = root.resolve(resultPath).normalize();
         var observation = reporting.report(root, resolvedResult, new SuiteReporting.CoverageInputs(
                 options.get("--coverage-dir"), options.get("--coverage-catalog"), options.get("--coverage-selection"),
                 options.get("--coverage-authority"), options.get("--expected-coverage-authority-sha256")));
-        return reportOutput.render(observation, resolvedResult, format, out, err);
+        Path htmlOutput = options.get("--out") == null ? null : root.resolve(options.get("--out")).normalize();
+        return reportOutput.render(observation, resolvedResult, format, htmlOutput, out, err);
     }
 
     private void printReviewedRouteBlocked(PrintStream out) {
@@ -493,6 +533,10 @@ public class RegressionCommand {
             out.println("    reason: " + finding.reason());
             out.println("    failure_code: " + finding.failureCode());
             out.println("    category: " + finding.category());
+            FailureCodeGuide.find(finding.failureCode()).ifPresent(explanation -> {
+                out.println("    meaning: " + explanation.meaning());
+                out.println("    reference: " + explanation.reference());
+            });
             if (!finding.providerId().isBlank()) {
                 out.println("    provider_id: " + finding.providerId());
             }
