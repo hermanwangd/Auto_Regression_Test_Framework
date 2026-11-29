@@ -68,7 +68,7 @@ Dry-run sets `provider_runtime_invoked` to `false` and adds bounded `steps`. A s
 - Exit codes remain `0` for success/ready, `1` for validation/execution/write failure, and `2` for usage or invalid scaffold input.
 - `truncated` is true when findings, dry-run steps, or cleanup failures exceed their checked-in limits.
 
-The runtime schema is `schemas/agent_cli.v1.schema.yaml`; its canonical copy is `docs/02-architecture/contracts/agent_cli.v1.schema.yaml`. The schema drift gate keeps them identical. The usage kit also includes `agent-skills/qa-suite-authoring/SKILL.md` and its agent metadata.
+The runtime schema is `schemas/agent_cli.v1.schema.yaml`; its canonical copy is `docs/02-architecture/contracts/agent_cli.v1.schema.yaml`. The schema drift gate keeps them identical. The source repository includes `agent-skills/qa-suite-authoring/SKILL.md` and its agent metadata.
 
 ## Agent state machine
 
@@ -112,4 +112,4 @@ The checked-in tests cover five agent tasks without external SIT or production c
 4. Distinguish the primary assertion failure from a real JDBC cleanup failure.
 5. Reach the real JDBC SQL approval gate and verify STOP guidance before driver loading.
 
-Relevant tests are `AgentCliJsonContractTest`, `AgentCliOutputTest`, `JdbcExternalEnvSecretRefTest`, and `QaSuiteAuthoringSkillTest`.
+Relevant tests are `AgentCliJsonContractTest`, `AgentCliOutputTest`, `JdbcAgentApprovalGuidanceTest`, and `QaSuiteAuthoringSkillTest`.

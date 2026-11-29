@@ -68,7 +68,9 @@
     "src/main/java/com/specdriven/regression/contract/v03/V03ExecutionPlanBuilder.java",
     "src/main/java/com/specdriven/regression/contract/v03/V03SuiteMetadata.java",
     "src/main/java/com/specdriven/regression/report/RunTraceabilityIndex.java",
-    "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java"
+    "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java",
+    "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java",
+    "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java"
   ],
   "schema": "local-public-ci-policy.v1",
   "sit_authority": false,
@@ -85,7 +87,7 @@
     "scripts/public-projects/nats-payload.json": "637e3485302117f4a8039145aefd2a5021620c693b43bf8fff312724620b6fd7",
     "scripts/public-projects/nats.py": "c49dd76a7828e64d90b20c371c47ad5ecb5b41c2b6b52ac3901c57a898064a1a",
     "scripts/public-projects/test_nats.py": "9fb9736b01f743f5b311512da560ba9427f896669c49ff813595f8a643bb3ca5",
-    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "d0a9fc5cb73a32feb942c52550c3f67fe256bfeb8a9753309c949b467bcbc98e",
+    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "db574af78a789d75208f60c5a384be58e2ce19551f0ef6e34eba4a8253c95f16",
     "src/main/java/com/specdriven/regression/contract/ContractBaselineService.java": "15c38f07e7a0a85cadaa0a93681dacddb6ac2f20fbe498c79732d5e79818385c",
     "src/main/java/com/specdriven/regression/contract/ResultDocumentReader.java": "ce920ae467378054d15782d1945cffa900281d3bb9d0e1370f79372620998e09",
     "src/main/java/com/specdriven/regression/contract/v03/adapter/NatsV03Adapter.java": "9f10f70d3f42db7fc11499930ff42c385e8725de8ef7618735ee14f76e09b05b",
@@ -123,6 +125,8 @@
     "src/main/java/com/specdriven/regression/contract/v03/V03ExecutionPlanBuilder.java": "9b704a7c0f8738cbd35c547cbab351b154bd8431f3c329210faf90c40a239378",
     "src/main/java/com/specdriven/regression/contract/v03/V03SuiteMetadata.java": "5c4caee5bb8c77c0e7c08734655759e68d10e58801658574ec3c305c974db3b3",
     "src/main/java/com/specdriven/regression/report/RunTraceabilityIndex.java": "b1e833d025db62782f8e6d446d11d438b2a840d150e2b9d3e6e76568a304fe84",
-    "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java": "054119b425fc95e02050b515d893bfd1a8803692df490fc8a7d7c75221459ebe"
+    "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java": "05447348aa69c065c8ff3e883ded0e798cf555d84507ce2412d0a01c63730213",
+    "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java": "43f22d4d5ee35e5ef3d671c500f6ebe71ebc51167f09b7348691002fdcc51fbf",
+    "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java": "2c2209993b4888e286a2a2dd3e8a273fe6ddcdef3d0627a702b5e5a9535cc231"
   }
 }

@@ -16,6 +16,7 @@ required=(
   shared_sit_data.v1.schema.yaml
   coverage_report.v1.schema.yaml
   coverage_authority.v1.schema.yaml
+  agent_cli.v1.schema.yaml
   env_profile.v0.2.schema.yaml
   environment_binding.v0.2.schema.yaml
   evidence_index.v0.2.schema.yaml
