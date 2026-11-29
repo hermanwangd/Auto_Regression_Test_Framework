@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /** Agent-only JSON command path; existing human and legacy report output remains unchanged. */
@@ -32,9 +33,9 @@ final class AgentCliCommand {
     private static final Set<String> COMMANDS = Set.of("validate", "run", "init-suite");
 
     private final SuiteValidation validation;
-    private final SuiteExecution execution;
+    private final Supplier<SuiteExecution> execution;
 
-    AgentCliCommand(SuiteValidation validation, SuiteExecution execution) {
+    AgentCliCommand(SuiteValidation validation, Supplier<SuiteExecution> execution) {
         this.validation = validation;
         this.execution = execution;
     }
@@ -165,7 +166,7 @@ final class AgentCliCommand {
         boolean group = validation.isSuiteGroupManifest(manifest);
         if (group && selectedCase != null) return AgentCliOutput.usage("run", "Use --test-case with a v0.3 leaf suite manifest.", out, err);
         boolean dryRun = options.containsKey("--dry-run");
-        if (execution.reviewedRouteBlocked(root, suite, options.get("--profile"), false, dryRun)) {
+        if (execution.get().reviewedRouteBlocked(root, suite, options.get("--profile"), false, dryRun)) {
             return AgentCliOutput.failure("run", "blocked", "REVIEWED_HANDOFF_REQUIRED", "REVIEW_REQUIRED",
                     "The invocation requires a separately reviewed handoff.",
                     "Prepare and pin the reviewed v0.3 leaf, selected profile and product_test policy; do not retry provider execution.",
@@ -175,11 +176,11 @@ final class AgentCliCommand {
         String profile = options.get("--profile");
         if (profile == null || profile.isBlank()) return AgentCliOutput.usage("run", "Missing required option: --profile", out, err);
         if (group) {
-            GroupRun result = execution.runGroup(manifest, profile, root.resolve("target/regression").normalize(),
+            GroupRun result = execution.get().runGroup(manifest, profile, root.resolve("target/regression").normalize(),
                     DriverDiagnostics.forSuite(root, options));
             return groupRun(result, out, err);
         }
-        SuiteRuntimeResult result = execution.runLeaf(manifest, suite, profile, root.resolve("target/regression").normalize(),
+        SuiteRuntimeResult result = execution.get().runLeaf(manifest, suite, profile, root.resolve("target/regression").normalize(),
                 selectedCase, DriverDiagnostics.forSuite(root, options));
         return runtimeResult(result, out, err);
     }
@@ -195,13 +196,13 @@ final class AgentCliCommand {
             findings.addAll(checked.findings());
             if (checked.valid()) {
                 for (SuiteGroupChild child : checked.definition().children()) {
-                    DryRun dryRun = execution.dryRun(child.suiteManifest(), child.profile(), null);
+                    DryRun dryRun = execution.get().dryRun(child.suiteManifest(), child.profile(), null);
                     findings.addAll(dryRun.leaf().findings());
                     addPlanSteps(steps, dryRun, child.id());
                 }
             }
         } else {
-            DryRun dryRun = execution.dryRun(manifest, options.get("--profile"), selectedCase);
+            DryRun dryRun = execution.get().dryRun(manifest, options.get("--profile"), selectedCase);
             data = validationData(dryRun.leaf());
             findings.addAll(dryRun.leaf().findings());
             addPlanSteps(steps, dryRun, null);
@@ -217,7 +218,7 @@ final class AgentCliCommand {
     }
 
     private int runtimeResult(SuiteRuntimeResult result, PrintStream out, PrintStream err) {
-        StatusCounts counts = execution.suiteRuntimeStatusCounts(result);
+        StatusCounts counts = execution.get().suiteRuntimeStatusCounts(result);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("suite_id", result.suiteId());
         data.put("batch_id", result.batchId());
