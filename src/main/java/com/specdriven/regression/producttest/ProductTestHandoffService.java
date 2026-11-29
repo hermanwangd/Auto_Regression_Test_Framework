@@ -735,7 +735,9 @@ public final class ProductTestHandoffService {
             Map<String,FileEntry> contracts, Map<String,Object> provenance) {
         Path root = null;
         try {
-            root = Files.createTempDirectory("regress-reviewed-");
+            // Only the JVM-owned scratch parent may use a system alias (e.g. /var on macOS).
+            Path scratch = Path.of(System.getProperty("java.io.tmpdir")).toRealPath();
+            root = Files.createTempDirectory(scratch, "regress-reviewed-");
             Path catalog = Files.createDirectory(root.resolve(".reviewed-contracts"));
             for (FileEntry file : files.values()) {
                 Path target = root.resolve(file.path);

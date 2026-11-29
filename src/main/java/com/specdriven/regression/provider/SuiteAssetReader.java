@@ -1,5 +1,6 @@
 package com.specdriven.regression.provider;
 
+import com.specdriven.regression.io.PosixFiles;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -55,7 +56,7 @@ public final class SuiteAssetReader {
         // are opened without following links after the canonical paths were checked.
         if (file.getFileSystem() == FileSystems.getDefault() && (com.sun.jna.Platform.isLinux() || com.sun.jna.Platform.isMac())) {
             try {
-                return PosixSuiteFile.open(file);
+                return PosixFiles.open(file);
             } catch (LinkageError unavailable) {
                 throw new IOException("Native suite file access is unavailable.", unavailable);
             }

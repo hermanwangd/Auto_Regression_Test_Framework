@@ -1,4 +1,4 @@
-package com.specdriven.regression.provider;
+package com.specdriven.regression.io;
 
 import com.sun.jna.Library;
 import com.sun.jna.Native;
@@ -7,12 +7,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.FileSystemException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HexFormat;
 
 /** Opens a physical path one component at a time, keeping the final inode pinned until the stream is open. */
-final class PosixSuiteFile {
+public final class PosixFiles {
     // Values from Darwin sys/fcntl.h and the Linux UAPI asm/fcntl.h for each ABI.
     // Linux uses O_PATH to pin the leaf without opening devices or waiting on a FIFO.
     private record OpenFlags(int directory, int leaf, String descriptors) {
@@ -41,7 +43,7 @@ final class PosixSuiteFile {
     private static final LibSystem LIB = Native.load(Platform.isMac() ? "/usr/lib/libSystem.B.dylib" : Platform.C_LIBRARY_NAME,
             LibSystem.class);
 
-    private PosixSuiteFile() { }
+    private PosixFiles() { }
 
     interface LibSystem extends Library {
         int open(String path, int flags);
@@ -49,26 +51,11 @@ final class PosixSuiteFile {
         int close(int descriptor);
     }
 
-    static InputStream open(Path absoluteFile) throws IOException {
-        if (!absoluteFile.isAbsolute() || absoluteFile.getNameCount() == 0
-                || !absoluteFile.normalize().equals(absoluteFile)) {
-            throw new IOException("Expected a canonical absolute suite asset path.");
-        }
+    public static InputStream open(Path absoluteFile) throws IOException {
+        if (absoluteFile.getNameCount() == 0) throw new IOException("Expected a file.");
         OpenFlags flags = flags();
-        // The default Unix provider's file URI preserves the original filename bytes.
-        // A Path's display string can replace bytes that its charset cannot decode.
-        String[] components = absoluteFile.toUri().getRawPath().substring(1).split("/");
-        if (components.length != absoluteFile.getNameCount()) throw new IOException("Invalid physical suite asset path.");
-        int descriptor = checked(LIB.open("/", flags.directory()));
+        int descriptor = openDescriptor(absoluteFile, flags, false);
         try {
-            for (int i = 0; i < components.length; i++) {
-                boolean last = i == components.length - 1;
-                int openFlags = last ? flags.leaf() : flags.directory();
-                int child = checked(LIB.openat(descriptor, nativeComponent(components[i]), openFlags));
-                LIB.close(descriptor);
-                descriptor = child;
-            }
-            // The descriptor stays live across both operations. Neither looks up the suite path again.
             Path openedFile = Path.of(flags.descriptors(), Integer.toString(descriptor));
             if (!Files.readAttributes(openedFile, BasicFileAttributes.class).isRegularFile()) {
                 throw new IOException("suite asset is not a regular file.");
@@ -77,6 +64,44 @@ final class PosixSuiteFile {
         } finally {
             LIB.close(descriptor);
         }
+    }
+
+    /** Transfers an open directory descriptor to the caller, which must close it. */
+    public static int openDirectory(Path directory) throws IOException {
+        return openDescriptor(directory, flags(), true);
+    }
+
+    private static int openDescriptor(Path absolute, OpenFlags flags, boolean directory) throws IOException {
+        if (!absolute.isAbsolute() || !absolute.normalize().equals(absolute)) {
+            throw new IOException("Expected a normalized absolute path.");
+        }
+        String raw = absolute.toUri().getRawPath().substring(1);
+        String[] components = raw.isEmpty() ? new String[0] : raw.split("/");
+        if (components.length != absolute.getNameCount()) throw new IOException("Invalid physical path.");
+        int descriptor = checked(LIB.open("/", flags.directory()));
+        try {
+            for (int i = 0; i < components.length; i++) {
+                int mode = directory || i < components.length - 1 ? flags.directory() : flags.leaf();
+                int child = checked(LIB.openat(descriptor, nativeComponent(components[i]), mode));
+                LIB.close(descriptor);
+                descriptor = child;
+            }
+            return descriptor;
+        } catch (IOException | RuntimeException | Error e) {
+            LIB.close(descriptor);
+            throw e;
+        }
+    }
+
+    /** Uses the default Unix provider's original filename bytes, including non-UTF-8 names. */
+    public static byte[] componentBytes(Path name) throws IOException {
+        if (name.isAbsolute() || name.getNameCount() != 1 || name.toString().isEmpty()
+                || name.equals(Path.of(".")) || name.equals(Path.of(".."))) {
+            throw new IOException("Expected one filename component.");
+        }
+        String escaped = Path.of("/").resolve(name).toUri().getRawPath().substring(1);
+        if (escaped.endsWith("/")) escaped = escaped.substring(0, escaped.length() - 1);
+        return nativeComponent(escaped);
     }
 
     private static byte[] nativeComponent(String escaped) throws IOException {
@@ -97,7 +122,11 @@ final class PosixSuiteFile {
     }
 
     private static int checked(int descriptor) throws IOException {
-        if (descriptor < 0) throw new IOException("Cannot securely open suite asset (errno " + Native.getLastError() + ").");
+        if (descriptor < 0) {
+            int errno = Native.getLastError();
+            if (errno == 2) throw new NoSuchFileException("openat");
+            throw new FileSystemException("openat", null, "secure open failed (errno " + errno + ")");
+        }
         return descriptor;
     }
 }

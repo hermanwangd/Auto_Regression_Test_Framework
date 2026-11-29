@@ -18,6 +18,57 @@ public final class BoundedEvidenceCollector {
     BoundedEvidenceCollector(RunnerDurability durability){this.durability=Objects.requireNonNull(durability);}
     public record Collected(Path receipt,JsonNode document,boolean complete){}
     private static final Set<String> ROLES=Set.of("canonical","index","summary","evidence","report","coverage_json","coverage_md","code_coverage","log","runtime_status");
+    private static final Set<String> CONTROLLER_NAMES = Set.of("collection.json", "aliases.json", "SAVE.complete", "controller-derived");
+
+    private static Set<String> reservedOutputRoots(Path output, List<JsonNode> requested) throws IOException {
+        Set<String> reserved = new HashSet<>();
+        Set<String> volumeChecks = new HashSet<>();
+        for (JsonNode file : requested) {
+            String ref = file.path("path").textValue();
+            if (ref == null) continue;
+            Path relative;
+            try {
+                relative = RunnerFiles.relative(ref);
+            } catch (IllegalArgumentException invalid) {
+                continue; // Normal per-entry validation records the invalid path.
+            }
+            String name = relative.getName(0).toString();
+            if (CONTROLLER_NAMES.stream().anyMatch(name::equalsIgnoreCase)) reserved.add(name);
+            else if (!name.chars().allMatch(ch -> ch < 128)) volumeChecks.add(name);
+        }
+        if (volumeChecks.isEmpty()) return reserved;
+
+        // Use the destination volume's own Unicode name comparison. The private probe is
+        // removed before copying any evidence; an error aborts collection before publication.
+        Path scratch = Path.of(".runner-names-" + UUID.randomUUID());
+        try (var parent = RunnerDirectory.open(output)) {
+            parent.mkdir(scratch);
+            try (var probe = parent.child(scratch)) {
+                try {
+                    for (String name : CONTROLLER_NAMES) probe.writeNew(Path.of(name), new byte[0]);
+                    for (String name : volumeChecks) {
+                        try {
+                            probe.read(Path.of(name), 0, name);
+                            reserved.add(name);
+                        } catch (NoSuchFileException distinct) {
+                            // The volume distinguishes this name from every controller name.
+                        } catch (FileSystemException invalid) {
+                            reserved.add(name); // An unresolvable name cannot be admitted.
+                        }
+                    }
+                } finally {
+                    for (String name : CONTROLLER_NAMES) {
+                        try { probe.deleteFile(Path.of(name)); }
+                        catch (NoSuchFileException absent) { /* Partial probe setup. */ }
+                    }
+                }
+            } finally {
+                parent.removeDirectory(scratch);
+            }
+        }
+        return reserved;
+    }
+
     private static final Pattern LOG_SECRET=Pattern.compile("(?im)(authorization\\s*:\\s*|(?:password|access_token|api_key|credential)\\s*[:=]\\s*)[^\\r\\n]+|(?i:bearer\\s+[A-Za-z0-9._~+/=-]+)");
     private static void require(boolean ok,String reason){RunnerFiles.require(ok,reason);}
     public Collected collect(Path spec,String expectedSpecSha256,Path source,Path freshOutput)throws IOException{
@@ -27,6 +78,7 @@ public final class BoundedEvidenceCollector {
         JsonNode versions=config.path("artifact_versions");RunnerFiles.fields(versions,"runner","framework","provider","source","bundle","sut");for(String key:List.of("runner","framework","provider","source","bundle","sut"))RunnerFiles.text(versions,key);
         require(config.path("canonical_result").isNull()||config.path("canonical_result").isTextual(),"canonical_result_explicit_path_or_null_required");String canonical=config.path("canonical_result").isNull()?null:config.path("canonical_result").asText();
         List<JsonNode> requested=RunnerFiles.array(config,"files",1,4096);RunnerFiles.fresh(freshOutput,durability);
+        Set<String> reservedRoots = reservedOutputRoots(freshOutput, requested);
         ObjectNode receipt=RunnerFiles.object();receipt.put("schema_version","runner-collection-receipt.v1");receipt.put("run_id",run);receipt.put("correlation_id",correlation);receipt.put("spec_sha256",expectedSpecSha256);receipt.put("collected_at",Instant.now().toString());receipt.set("artifact_versions",versions.deepCopy());receipt.put("execution","NOT_OBSERVED_BY_COLLECTOR");receipt.putNull("runner_exit_code");receipt.put("framework_verdict","UNKNOWN");receipt.put("validation","NOT_RUN");receipt.put("publication","NOT_RUN");receipt.put("cleanup","NOT_ATTEMPTED");receipt.put("producer_link_revalidation","NOT_APPLICABLE");receipt.put("claim","COLLECTION_FACTS_NOT_PRODUCT_VERDICT_OR_NATIVE_ACCEPTANCE");
         ArrayNode entries=receipt.putArray("files"),gaps=receipt.putArray("gaps");ObjectNode aliases=RunnerFiles.object();aliases.put("schema_version","runner-portable-aliases.v1");ArrayNode mapping=aliases.putArray("aliases");
         var promised=new LinkedHashMap<String,String>();var admitted=new LinkedHashMap<String,byte[]>();boolean invalid=false,partial=false;long total=0,logTotal=0;Set<String> paths=new HashSet<>(),entriesIncludingDirectories=new HashSet<>();
@@ -34,7 +86,7 @@ public final class BoundedEvidenceCollector {
         for(JsonNode f:requested){
             ObjectNode entry=entries.addObject();String path="";
             try{
-                require(System.nanoTime()<deadline,"collection_deadline_exceeded");RunnerFiles.fields(f,"path","role","bytes","sha256","required");path=RunnerFiles.text(f,"path");RunnerFiles.relative(path);Path counted=Path.of(path);while(counted!=null){entriesIncludingDirectories.add(counted.toString());counted=counted.getParent();}require(entriesIncludingDirectories.size()+8<=4096,"output_entries_including_directories_limit");String role=RunnerFiles.text(f,"role");require(ROLES.contains(role),"unapproved_output_role");require(paths.add(path)&&!Set.of("collection.json","aliases.json","SAVE.complete").contains(path)&&!path.startsWith("controller-derived/"),"duplicate_or_reserved_output_path");
+                require(System.nanoTime()<deadline,"collection_deadline_exceeded");RunnerFiles.fields(f,"path","role","bytes","sha256","required");path=RunnerFiles.text(f,"path");Path relative=RunnerFiles.relative(path);Path counted=relative;while(counted!=null){entriesIncludingDirectories.add(counted.toString());counted=counted.getParent();}require(entriesIncludingDirectories.size()+8<=4096,"output_entries_including_directories_limit");String role=RunnerFiles.text(f,"role");require(ROLES.contains(role),"unapproved_output_role");require(paths.add(path) && !reservedRoots.contains(relative.getName(0).toString()), "duplicate_or_reserved_output_path");
                 for(Path component:Path.of(path))require(!Set.of(".ssh",".git",".aws",".env","secrets","credentials","kubeconfig").contains(component.toString().toLowerCase(Locale.ROOT)),"secret_private_configuration_path_excluded");
                 entry.put("path",path);require(f.path("required").isBoolean(),"required_output_flag_missing");long limit=role.equals("canonical")&&profile.equals("reviewed_grpc")&&path.equals(canonical)?8L*1024*1024:4L*1024*1024;
                 require(f.path("bytes").isIntegralNumber()&&f.path("bytes").asLong()>=0&&f.path("bytes").asLong()<=limit,"output_per_file_byte_limit");long size=f.path("bytes").asLong();String original=RunnerFiles.digest(f,"sha256");entry.put("role",role);entry.put("original_sha256",original);entry.put("original_bytes",size);
