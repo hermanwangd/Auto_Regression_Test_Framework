@@ -87,7 +87,7 @@
     "scripts/public-projects/nats-payload.json": "637e3485302117f4a8039145aefd2a5021620c693b43bf8fff312724620b6fd7",
     "scripts/public-projects/nats.py": "c49dd76a7828e64d90b20c371c47ad5ecb5b41c2b6b52ac3901c57a898064a1a",
     "scripts/public-projects/test_nats.py": "9fb9736b01f743f5b311512da560ba9427f896669c49ff813595f8a643bb3ca5",
-    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "85e0edab223bda4c03589a67456289347e3d37c4732222920c0524a1fffe708e",
+    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "b3ac84ff69a856a1a27b2622845c21651576a00763402a3bf89d038f8f8cedd1",
     "src/main/java/com/specdriven/regression/contract/ContractBaselineService.java": "15c38f07e7a0a85cadaa0a93681dacddb6ac2f20fbe498c79732d5e79818385c",
     "src/main/java/com/specdriven/regression/contract/ResultDocumentReader.java": "ce920ae467378054d15782d1945cffa900281d3bb9d0e1370f79372620998e09",
     "src/main/java/com/specdriven/regression/contract/v03/adapter/NatsV03Adapter.java": "9f10f70d3f42db7fc11499930ff42c385e8725de8ef7618735ee14f76e09b05b",
@@ -120,13 +120,13 @@
     "src/main/java/com/specdriven/regression/application/SuiteExecution.java": "b8661a08929ec3b2ec8764075ecff318e6084409a2e09703c349c667fabfd4ef",
     "src/main/java/com/specdriven/regression/application/SuiteReporting.java": "d61249253125c125e59474b663f901bcf66906e45106e2af5f1d8017b984f9d5",
     "src/main/java/com/specdriven/regression/cli/DriverDiagnostics.java": "00dec84febf55d6260fd97f71c2e8fc867494e442989eae1e7d1848dae7a2727",
-    "src/main/java/com/specdriven/regression/cli/LegacyProjectCommands.java": "21c70bd0c6007fcf236870e22fc7dedd07752bfc04af1a1ae5e6c4a7b3532e14",
+    "src/main/java/com/specdriven/regression/cli/LegacyProjectCommands.java": "b680d51454113e65f9d852532e5497e9638d329e8e06653a3e8d73a8c46ae3cc",
     "src/main/java/com/specdriven/regression/cli/ReportOutput.java": "8c00875d7e234678870b19c15493a23853cbd1b205376eb8a15453316d8186b2",
     "src/main/java/com/specdriven/regression/contract/v03/V03ExecutionPlanBuilder.java": "9b704a7c0f8738cbd35c547cbab351b154bd8431f3c329210faf90c40a239378",
     "src/main/java/com/specdriven/regression/contract/v03/V03SuiteMetadata.java": "5c4caee5bb8c77c0e7c08734655759e68d10e58801658574ec3c305c974db3b3",
     "src/main/java/com/specdriven/regression/report/RunTraceabilityIndex.java": "b1e833d025db62782f8e6d446d11d438b2a840d150e2b9d3e6e76568a304fe84",
     "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java": "05447348aa69c065c8ff3e883ded0e798cf555d84507ce2412d0a01c63730213",
-    "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java": "115fe3f18eebed7b1f7446806801362a4de6c127e6fed15cb24ed2716bbfb8e6",
+    "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java": "bcf5e03bd984d861ffe548d9aaff5790acd05b6bb9fb4ddef17cc1a4e453f6ad",
     "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java": "74b2b45bb1437f9c157600f9391c7981869f1041b63566073f941c391c2040f1"
   }
 }
