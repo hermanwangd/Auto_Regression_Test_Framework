@@ -32,6 +32,21 @@ class RunnerDirectoryTest {
     }
 
     @Test
+    void savesAndSyncsEmptyAndMultiChunkFiles(@TempDir Path root) throws Exception {
+        try (var directory = RunnerDirectory.open(root)) {
+            for (int size : new int[]{0, 65_537}) {
+                byte[] bytes = new byte[size];
+                for (int i = 0; i < size; i++) bytes[i] = (byte) (i * 31);
+                Path name = Path.of("evidence-" + size);
+                directory.writeNew(name, bytes);
+                directory.forceFile(name);
+                directory.force();
+                assertThat(directory.read(name, size, name.toString())).isEqualTo(bytes);
+            }
+        }
+    }
+
+    @Test
     void readLimitsAndLinksAreCheckedBeforeReturningBytes(@TempDir Path root) throws Exception {
         Path file = Files.write(root.resolve("file"), new byte[]{1, 2});
         try (var dir = RunnerDirectory.open(root)) {

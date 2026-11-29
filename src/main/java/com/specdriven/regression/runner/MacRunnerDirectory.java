@@ -19,6 +19,8 @@ final class MacRunnerDirectory implements RunnerDirectory {
     // Darwin sys/fcntl.h. O_NONBLOCK also keeps admission of a non-regular input bounded.
     private static final int READ = 0x0004 | 0x0100 | 0x01000000; // O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC
     private static final int CREATE = 0x0001 | 0x0200 | 0x0800 | 0x0100 | 0x01000000; // WRONLY, CREAT, EXCL, NOFOLLOW, CLOEXEC
+    private static final int O_DIRECTORY = 0x00100000;
+    private static final int AT_REMOVEDIR = 0x0080;
     private static final int EINTR = 4;
     private static final int ENOENT = 2;
     private static final int EEXIST = 17;
@@ -106,6 +108,13 @@ final class MacRunnerDirectory implements RunnerDirectory {
 
     public void mkdir(Path name) throws IOException {
         checked(OS.mkdirat(directory, PosixFiles.componentBytes(name), 0700), "mkdirat");
+    }
+    public RunnerDirectory child(Path name) throws IOException {
+        // O_DIRECTORY forces the last component to be a directory.
+        return new MacRunnerDirectory(checked(OS.openat(directory, PosixFiles.componentBytes(name), READ | O_DIRECTORY), "openat/directory"));
+    }
+    public void removeDirectory(Path name) throws IOException {
+        checked(OS.unlinkat(directory, PosixFiles.componentBytes(name), AT_REMOVEDIR), "unlinkat/directory");
     }
     public void force() throws IOException { checked(OS.fsync(directory), "fsync/directory"); }
     public void forceFile(Path name) throws IOException {

@@ -13,11 +13,13 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Set;
 
-/** File operations on immediate children of a verified, open directory. */
+/** Confined runner I/O. The Java provider uses the controller-owned path for mkdir and link count. */
 interface RunnerDirectory extends Closeable {
     byte[] read(Path name, long maximum, String ref) throws IOException;
     void writeNew(Path name, byte[] bytes) throws IOException;
     void mkdir(Path name) throws IOException;
+    RunnerDirectory child(Path name) throws IOException;
+    void removeDirectory(Path name) throws IOException;
     void force() throws IOException;
     void forceFile(Path name) throws IOException;
     void deleteFile(Path name) throws IOException;
@@ -96,11 +98,11 @@ interface RunnerDirectory extends Closeable {
         public void mkdir(Path name) throws IOException {
             Files.createDirectory(path.resolve(name), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         }
-        public void force() throws IOException {
-            try (var channel = FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
-                channel.force(true);
-            }
+        public RunnerDirectory child(Path name) throws IOException {
+            return new Nio(path.resolve(name), directory.newDirectoryStream(name, LinkOption.NOFOLLOW_LINKS));
         }
+        public void removeDirectory(Path name) throws IOException { directory.deleteDirectory(name); }
+        public void force() throws IOException { forceFile(Path.of(".")); }
         public void forceFile(Path name) throws IOException {
             try (var channel = directory.newByteChannel(name, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
                 RunnerFiles.require(channel instanceof FileChannel, "durable_file_channel_unavailable");

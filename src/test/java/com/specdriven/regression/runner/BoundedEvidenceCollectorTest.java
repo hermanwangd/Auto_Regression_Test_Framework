@@ -18,6 +18,21 @@ class BoundedEvidenceCollectorTest {
  @Test void auxiliaryLogsAreDerivedMaskedArtifactsWithOriginalIdentity()throws Exception{add("logs/run.stdout.log","log","Authorization: Bearer public-canary-secret\n",true);var r=collect();assertThat(r.code()).as(r.stdout()+r.stderr()).isZero();String saved=Files.readString(out.resolve("logs/run.stdout.log"));assertThat(saved).doesNotContain("public-canary-secret");assertThat(r.receipt().path("files").get(0).path("original_sha256").asText()).isNotEqualTo(r.receipt().path("files").get(0).path("saved_sha256").asText());}
  @Test void canonicalSecretNeverRewrittenOrPublished()throws Exception{add("canonical/result.json","canonical","{\"password\":\"public-canary-secret\"}",true);manifest.put("canonical_result","canonical/result.json");var r=collect();assertThat(r.code()).isEqualTo(1);assertThat(r.receipt().path("collection").asText()).isEqualTo("INVALID");assertThat(Files.exists(out.resolve("canonical/result.json"))).isFalse();assertThat(Files.readString(source.resolve("canonical/result.json"))).contains("public-canary-secret");}
  @Test void missingRequiredAndOptionalHaveExplicitStates()throws Exception{add("canonical/evidence.json","evidence","{}",true);Files.delete(source.resolve("canonical/evidence.json"));var r=collect();assertThat(r.code()).isEqualTo(1);assertThat(r.receipt().path("collection").asText()).isEqualTo("PARTIAL");assertThat(r.receipt().path("framework_verdict").asText()).isEqualTo("UNKNOWN");}
+ @Test void reservedOutputRootsAreRejectedBeforeCopying() throws Exception {
+  add("save.COMPLETE", "evidence", "ordinary fixture", true);
+  add("Controller-Derived/foreign.json", "evidence", "{}", true);
+  add("collection.json/nested", "evidence", "{}", true);
+  add("測試/result.txt", "evidence", "valid", true);
+  var result = collect();
+  assertThat(result.receipt().path("collection").asText()).isEqualTo("INVALID");
+  assertThat(result.receipt().path("gaps")).hasSize(3);
+  assertThat(out.resolve("SAVE.complete")).doesNotExist();
+  assertThat(out.resolve("Controller-Derived")).doesNotExist();
+  assertThat(Files.readString(out.resolve("測試/result.txt"))).isEqualTo("valid");
+  try (var entries = Files.list(out)) {
+   assertThat(entries.map(p -> p.getFileName().toString())).noneMatch(name -> name.startsWith(".runner-names-"));
+  }
+ }
  @Test void invalidDeadlineCannotLaunchOrPublishSuccess()throws Exception{add("logs/run.stdout.log","log","public",true);manifest.put("deadline_ms",0);var r=collect();assertThat(r.code()).isEqualTo(1);assertThat(r.stdout()).contains("BLOCKED");assertThat(Files.exists(out.resolve("SAVE.complete"))).isFalse();}
  @Test void declaredOversizeRefusedBeforePayloadRead()throws Exception{add("canonical/evidence.json","evidence","public",true);((ObjectNode)files.get(0)).put("bytes",4194305);var r=collect();assertThat(r.code()).isEqualTo(1);assertThat(r.receipt().path("collection").asText()).isEqualTo("INVALID");assertThat(Files.exists(out.resolve("canonical/evidence.json"))).isFalse();}
  @Test void traversalNeverReadsOutsideAllowedSource()throws Exception{add("canonical/evidence.json","evidence","{}",true);((ObjectNode)files.get(0)).put("path","../outside.json");Files.writeString(temp.resolve("outside.json"),"private-outside-not-admitted");var r=collect();assertThat(r.code()).isEqualTo(1);assertThat(r.stdout()+r.stderr()).doesNotContain("private-outside-not-admitted");assertThat(Files.exists(out.resolve("SAVE.complete"))).isFalse();}
