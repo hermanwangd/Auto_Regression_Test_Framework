@@ -16,11 +16,52 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PackagedCliSmokeIT {
 
     @TempDir
     Path tempDir;
+
+    @ParameterizedTest
+    @ValueSource(strings = {"--help", "build-info"})
+    void metadataCommandsLeaveExecutionRuntimesUnloaded(String command) throws Exception {
+        Path stdout = tempDir.resolve("stdout.txt");
+        Path stderr = tempDir.resolve("stderr.txt");
+        var arguments = command.equals("build-info")
+                ? new String[]{command, "--format", "json"} : new String[]{command};
+        Process process = TestJvm.forPackagedJar(
+                List.of("-Xmx192m", "-Xlog:class+load=info:file=classes.log"), arguments)
+                .directory(tempDir.toFile()).redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
+        try {
+            assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.exitValue()).as(Files.readString(stderr)).isZero();
+        } finally {
+            if (process.isAlive()) process.destroyForcibly();
+        }
+        assertThat(Files.readString(stderr)).isBlank();
+        if (command.equals("build-info")) {
+            var json = new com.fasterxml.jackson.databind.ObjectMapper().reader()
+                    .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(Files.readString(stdout));
+            assertThat(json.path("descriptor_status").asText()).isEqualTo("VALID");
+        } else {
+            assertThat(Files.readString(stdout)).contains("usage: regress <command>");
+        }
+
+        // Check class names without putting the full JVM log in a failure message.
+        try (var loaded = Files.lines(tempDir.resolve("classes.log"))) {
+            var framework = loaded.filter(line -> line.contains("com.specdriven.regression."))
+                    .map(line -> line.substring(line.indexOf("com.specdriven.regression.")).split(" ", 2)[0])
+                    .filter(name -> name.equals("com.specdriven.regression.RegressionApplication")
+                            || name.equals("com.specdriven.regression.execution.ExecutionEngine")
+                            || name.equals("com.specdriven.regression.contract.v03.V03RuntimeExecutionService")
+                            || (name.startsWith("com.specdriven.regression.contract.v03.adapter.")
+                                    && name.endsWith("V03Adapter")))
+                    .toList();
+            assertThat(framework).containsExactly("com.specdriven.regression.RegressionApplication");
+        }
+    }
 
     enum DriverSource { ORACLE_JAR, DB2_DIRECTORY }
 

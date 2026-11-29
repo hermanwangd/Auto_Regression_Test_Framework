@@ -103,11 +103,12 @@ final class LegacyProjectCommands {
 
     private boolean legacyRpModeEnabledForCompatibilityTests;
 
-    LegacyProjectCommands(ProductRepoService productRepoService, ReleasePackageService releasePackageService) {
+    LegacyProjectCommands(ProductRepoService productRepoService, ReleasePackageService releasePackageService,
+            CoverageReportService coverage) {
         this(productRepoService, releasePackageService, new AcIntakeService(), new RpRuMappingService(),
                 new TestCaseLifecycleService(), new ExpectedResultService(), new ExecutionEnvironmentResolver(),
                 new BindingResolver(), new ProviderContractResolver(), new FixtureLifecycleService(),
-                new ExecutionEngine(), new OracleReadinessService(), new EvidenceWriter(), new CoverageReportService());
+                new ExecutionEngine(), new OracleReadinessService(), new EvidenceWriter(), coverage);
     }
 
     LegacyProjectCommands(

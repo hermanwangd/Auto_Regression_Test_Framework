@@ -38,7 +38,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
+import org.springframework.util.function.SingletonSupplier;
 
 @Component
 public class RegressionCommand {
@@ -63,9 +65,9 @@ public class RegressionCommand {
             "--tag",
             "--test-case", "--review-input", "--selection-receipt", "--out");
 
-    private final LegacyProjectCommands project;
+    private final Supplier<LegacyProjectCommands> project;
     private final SuiteValidation validation = new SuiteValidation();
-    private final SuiteExecution execution;
+    private final Supplier<SuiteExecution> execution;
     private final AgentCliCommand agent;
     private final SuiteReporting reporting;
     private final ReportOutput reportOutput = new ReportOutput();
@@ -77,8 +79,13 @@ public class RegressionCommand {
 
     public RegressionCommand(ProductRepoService productRepoService, ReleasePackageService releasePackageService,
             Map<String, String> invocationEnvironment) {
-        this(new LegacyProjectCommands(productRepoService, releasePackageService), new CoverageReportService(),
+        this(productRepoService, releasePackageService, new CoverageReportService(),
                 InvocationRequirement.fromEnvironment(invocationEnvironment));
+    }
+
+    RegressionCommand(ProductRepoService productRepoService, ReleasePackageService releasePackageService,
+            CoverageReportService coverage, InvocationRequirement requirement) {
+        this(() -> new LegacyProjectCommands(productRepoService, releasePackageService, coverage), coverage, requirement);
     }
     public RegressionCommand(
             ProductRepoService productRepoService,
@@ -95,22 +102,22 @@ public class RegressionCommand {
             OracleReadinessService oracleReadinessService,
             EvidenceWriter evidenceWriter,
             CoverageReportService coverageReportService) {
-        this(new LegacyProjectCommands(productRepoService, releasePackageService, acIntakeService, rpRuMappingService,
+        this(() -> new LegacyProjectCommands(productRepoService, releasePackageService, acIntakeService, rpRuMappingService,
                 testCaseLifecycleService, expectedResultService, executionEnvironmentResolver, bindingResolver,
                 providerContractResolver, fixtureLifecycleService, executionEngine, oracleReadinessService,
                 evidenceWriter, coverageReportService), coverageReportService, InvocationRequirement.fromEnvironment(System.getenv()));
     }
 
-    private RegressionCommand(LegacyProjectCommands project, CoverageReportService coverage,
+    private RegressionCommand(Supplier<LegacyProjectCommands> projectFactory, CoverageReportService coverage,
             InvocationRequirement requirement) {
-        this.project = project;
-        this.execution = new SuiteExecution(validation, requirement);
+        this.project = SingletonSupplier.of(projectFactory);
+        this.execution = SingletonSupplier.of(() -> new SuiteExecution(validation, requirement));
         this.agent = new AgentCliCommand(validation, execution);
         this.reporting = new SuiteReporting(coverage);
     }
 
     void enableLegacyRpModeForCompatibilityTests() {
-        project.enableLegacyRpModeForCompatibilityTests();
+        project.get().enableLegacyRpModeForCompatibilityTests();
     }
 
     public int execute(String[] args, PrintStream out, PrintStream err) {
@@ -147,19 +154,19 @@ public class RegressionCommand {
             return 2;
         }
         return switch (command) {
-            case "init-product-repo" -> project.initProductRepo(root, out);
-            case "check-readiness" -> project.checkReadiness(root, options, out, err);
-            case "init-rp" -> project.initReleasePackage(root, options, out, err);
-            case "check-rp" -> project.checkReleasePackage(root, options, out, err);
-            case "generate-tests" -> project.generateTests(root, options, out, err);
-            case "draft-expected-results" -> project.draftExpectedResults(root, options, out, err);
+            case "init-product-repo" -> project.get().initProductRepo(root, out);
+            case "check-readiness" -> project.get().checkReadiness(root, options, out, err);
+            case "init-rp" -> project.get().initReleasePackage(root, options, out, err);
+            case "check-rp" -> project.get().checkReleasePackage(root, options, out, err);
+            case "generate-tests" -> project.get().generateTests(root, options, out, err);
+            case "draft-expected-results" -> project.get().draftExpectedResults(root, options, out, err);
             case "validate" -> validate(root, options, out, err);
             case "init-suite" -> initSuite(root, options, out, err);
             case "validate-evidence" -> validateEvidence(root, options, out, err);
             case "prepare-product-test-handoff" -> prepareProductTestHandoff(root, options, out, err);
             case "run" -> runRegression(root, options, out, err);
             case "report" -> options.containsKey("--result") ? reportResult(root, options, out, err)
-                    : project.report(root, options, out, err);
+                    : project.get().report(root, options, out, err);
             case "doctor" -> doctor(args, root, options, out, err);
             case "explain" -> FailureCodeGuide.explain(options.get("--failure-code"), out, err);
             default -> {
@@ -340,7 +347,7 @@ public class RegressionCommand {
     }
 
     private int runRegression(Path root, Map<String, String> options, PrintStream out, PrintStream err) {
-        if (execution.reviewedRouteBlocked(root, options.get("--suite"), options.get("--profile"),
+        if (execution.get().reviewedRouteBlocked(root, options.get("--suite"), options.get("--profile"),
                 options.containsKey("--rp-id"), options.containsKey("--dry-run"))) {
             printReviewedRouteBlocked(out);
             return 1;
@@ -348,7 +355,7 @@ public class RegressionCommand {
         if (options.containsKey("--suite") && !options.containsKey("--rp-id")) {
             return runSuite(root, options, out, err);
         }
-        return project.runRegression(root, options, out, err);
+        return project.get().runRegression(root, options, out, err);
     }
 
     private int runSuite(Path root, Map<String, String> options, PrintStream out, PrintStream err) {
@@ -378,13 +385,13 @@ public class RegressionCommand {
             }
             var jdbcDrivers = DriverDiagnostics.forSuite(root, options);
             if (group) {
-                return printGroupRun(execution.runGroup(
+                return printGroupRun(execution.get().runGroup(
                         suiteManifest,
                         profile,
                         root.resolve("target/regression").normalize(),
                         jdbcDrivers), out);
             }
-            SuiteRuntimeResult result = execution.runLeaf(
+            SuiteRuntimeResult result = execution.get().runLeaf(
                     suiteManifest,
                     suite,
                     profile,
@@ -395,7 +402,7 @@ public class RegressionCommand {
         if (group) {
             return printGroupPlan(validation.checkGroup(suiteManifest, options.get("--profile")), true, out);
         }
-        var dryRun = execution.dryRun(suiteManifest, options.get("--profile"), selectedTestCase);
+        var dryRun = execution.get().dryRun(suiteManifest, options.get("--profile"), selectedTestCase);
         var compiled = dryRun.leaf().plan();
         var findings = dryRun.leaf().findings();
         boolean ready = findings.isEmpty();
@@ -433,7 +440,7 @@ public class RegressionCommand {
             out.println("run_id: " + result.runId());
             out.println("test_case_id: " + result.testCaseId());
             out.println("test_count: " + result.testCount());
-            StatusCounts statusCounts = execution.suiteRuntimeStatusCounts(result);
+            StatusCounts statusCounts = execution.get().suiteRuntimeStatusCounts(result);
             out.println("passed_count: " + statusCounts.passedCount());
             out.println("failed_count: " + statusCounts.failedCount());
             out.println("profile: " + result.profile());
@@ -453,7 +460,7 @@ public class RegressionCommand {
     }
 
     private void printRuntimeFailure(PrintStream out, SuiteRuntimeResult result) {
-        Map<String, Object> failure = execution.failureDetails(result);
+        Map<String, Object> failure = execution.get().failureDetails(result);
         String code = stringValue(failure.get("code"));
         if (code.isBlank()) {
             return;
