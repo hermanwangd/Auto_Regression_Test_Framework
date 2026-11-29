@@ -4,10 +4,7 @@ import com.fasterxml.jackson.core.*;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.*;
-import java.nio.*;
-import java.nio.channels.*;
 import java.nio.file.*;
-import java.nio.file.attribute.*;
 import java.security.*;
 import java.util.*;
 import org.yaml.snakeyaml.*;
@@ -41,35 +38,16 @@ final class RunnerFiles {
         Path p=Path.of(value);require(!p.isAbsolute()&&p.getNameCount()<=16&&p.normalize().equals(p),"unsafe_relative_path");
         for(String part:value.split("/",-1))require(!part.isBlank()&&!part.equals(".")&&!part.equals(".."),"unsafe_relative_path");return p;
     }
-    @SuppressWarnings("unchecked")
-    private static SecureDirectoryStream<Path> secureRoot(Path root)throws IOException{
-        Path absolute=root.toAbsolutePath();require(absolute.normalize().equals(absolute),"unnormalized_root");
-        DirectoryStream<Path> opened=Files.newDirectoryStream(absolute.getRoot());
-        require(opened instanceof SecureDirectoryStream<?>,"secure_directory_operations_unavailable");
-        SecureDirectoryStream<Path> current=(SecureDirectoryStream<Path>)opened;
-        try{
-            for(Path part:absolute){SecureDirectoryStream<Path> next=current.newDirectoryStream(part,LinkOption.NOFOLLOW_LINKS);current.close();current=next;}
-            return current;
-        }catch(IOException|RuntimeException e){current.close();throw e;}
-    }
     static byte[] read(Path path,long maximum)throws IOException{
         Path p=path.toAbsolutePath();return read(p.getParent(),p.getFileName().toString(),maximum);
     }
     static byte[] read(Path root,String ref,long maximum)throws IOException{
-        Path relative=relative(ref);require(maximum>=0&&maximum<=100663296,"invalid_read_limit");
-        SecureDirectoryStream<Path> dir=secureRoot(root);
-        try{
-            for(int i=0;i<relative.getNameCount()-1;i++){var next=dir.newDirectoryStream(relative.getName(i),LinkOption.NOFOLLOW_LINKS);dir.close();dir=next;}
-            Path name=relative.getFileName();var view=dir.getFileAttributeView(name,BasicFileAttributeView.class,LinkOption.NOFOLLOW_LINKS);var before=view.readAttributes();
-            require(before.isRegularFile()&&!before.isSymbolicLink()&&before.fileKey()!=null&&before.size()<=maximum,"unsafe_or_oversized_file: "+ref);
-            // Hard links are not portable evidence/input aliases. Fail closed if unsupported.
-            Path lexical=root.resolve(relative);Object links=Files.getAttribute(lexical,"unix:nlink",LinkOption.NOFOLLOW_LINKS);require(((Number)links).longValue()==1,"hardlink_forbidden: "+ref);
-            try(var channel=dir.newByteChannel(name,Set.of(StandardOpenOption.READ,LinkOption.NOFOLLOW_LINKS));var out=new ByteArrayOutputStream()){
-                ByteBuffer buffer=ByteBuffer.allocate(8192);long count=0;
-                while(channel.read(buffer)>=0){buffer.flip();int n=buffer.remaining();count+=n;require(count<=maximum,"stream_byte_limit: "+ref);out.write(buffer.array(),0,n);buffer.clear();}
-                var after=view.readAttributes();require(before.fileKey().equals(after.fileKey())&&before.size()==after.size()&&before.lastModifiedTime().equals(after.lastModifiedTime())&&count==before.size(),"file_changed_during_read: "+ref);return out.toByteArray();
-            }
-        }finally{dir.close();}
+        Path relative = relative(ref);
+        require(maximum >= 0 && maximum <= 100663296, "invalid_read_limit");
+        Path file = root.toAbsolutePath().resolve(relative);
+        try (var directory = RunnerDirectory.open(file.getParent())) {
+            return directory.read(file.getFileName(), maximum, ref);
+        }
     }
     static JsonNode pinned(Path path,String expected)throws IOException{require(expected!=null&&expected.matches("[a-f0-9]{64}"),"independent_pin_required");byte[] raw=read(path,TEXT_LIMIT);require(sha(raw).equals(expected),"independent_pin_mismatch");return document(raw);}
     private static final java.util.regex.Pattern SECRET=java.util.regex.Pattern.compile(
@@ -78,25 +56,36 @@ final class RunnerFiles {
     static boolean privateKeyMaterial(byte[] raw){return PRIVATE_KEY.matcher(new String(raw,java.nio.charset.StandardCharsets.UTF_8)).find();}
     static void noSecret(byte[] raw){require(!privateKeyMaterial(raw)&&!SECRET.matcher(new String(raw,java.nio.charset.StandardCharsets.UTF_8)).find(),"secret_or_private_key_excluded");}
     static void fresh(Path output)throws IOException{fresh(output,RunnerDurability.SYSTEM);}
-    static void fresh(Path output,RunnerDurability durability)throws IOException{require(!Files.exists(output,LinkOption.NOFOLLOW_LINKS),"fresh_output_required");try(var ignored=secureRoot(output.toAbsolutePath().getParent())){Files.createDirectory(output,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));durability.forceDirectory(output.toAbsolutePath());durability.forceDirectory(output.toAbsolutePath().getParent());}}
-    static void sync(Path dir)throws IOException{try(var checked=secureRoot(dir);var ch=FileChannel.open(dir,StandardOpenOption.READ,LinkOption.NOFOLLOW_LINKS)){ch.force(true);}}
-    static void forceFile(Path path)throws IOException{
-        Path p=path.toAbsolutePath();try(var dir=secureRoot(p.getParent());var channel=dir.newByteChannel(p.getFileName(),Set.of(StandardOpenOption.READ,LinkOption.NOFOLLOW_LINKS))){require(channel instanceof FileChannel,"durable_file_channel_unavailable");((FileChannel)channel).force(true);}
+    static void fresh(Path output, RunnerDurability durability) throws IOException {
+        require(!Files.exists(output, LinkOption.NOFOLLOW_LINKS), "fresh_output_required");
+        Path absolute = output.toAbsolutePath();
+        try (var parent = RunnerDirectory.open(absolute.getParent())) {
+            parent.mkdir(absolute.getFileName());
+            durability.forceDirectory(absolute);
+            durability.forceDirectory(absolute.getParent());
+        }
+    }
+    static void sync(Path dir) throws IOException {
+        try (var directory = RunnerDirectory.open(dir)) { directory.force(); }
+    }
+    static void forceFile(Path path) throws IOException {
+        Path file = path.toAbsolutePath();
+        try (var directory = RunnerDirectory.open(file.getParent())) { directory.forceFile(file.getFileName()); }
     }
     static void save(Path root,String ref,byte[] bytes)throws IOException{save(root,ref,bytes,RunnerDurability.SYSTEM);}
     private static void directories(Path root,Path parent,RunnerDurability durability)throws IOException{
         Path base=root.toAbsolutePath();require(parent.startsWith(base),"saved_directory_escapes_root");
-        try(var checked=secureRoot(base)){}
+        try(var checked=RunnerDirectory.open(base)){}
         Path current=base;
         for(Path component:base.relativize(parent)){
             if(component.toString().isEmpty())continue;
             Path next=current.resolve(component);
             if(!Files.exists(next,LinkOption.NOFOLLOW_LINKS)){
-                Files.createDirectory(next,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+                try (var directory = RunnerDirectory.open(current)) { directory.mkdir(component); }
                 // Persist the new child entry in its parent before creating deeper descendants.
                 durability.forceDirectory(current);durability.forceDirectory(next);
             }
-            try(var checked=secureRoot(next)){}
+            try(var checked=RunnerDirectory.open(next)){}
             current=next;
         }
     }
@@ -111,7 +100,7 @@ final class RunnerFiles {
     }
     static void save(Path root,String ref,byte[] bytes,RunnerDurability durability)throws IOException{
         Path rel=relative(ref);Path base=root.toAbsolutePath(),dest=base.resolve(rel),parent=dest.getParent();directories(base,parent,durability);
-        try(var checked=secureRoot(parent);var channel=checked.newByteChannel(dest.getFileName(),Set.of(StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS))){ByteBuffer b=ByteBuffer.wrap(bytes);while(b.hasRemaining())channel.write(b);}
+        try (var directory = RunnerDirectory.open(parent)) { directory.writeNew(dest.getFileName(), bytes); }
         forceSaved(base,ref,sha(bytes),Math.max(bytes.length,1),durability);
     }
     /** A failed completion publication must not leave an observable success marker. */
@@ -120,7 +109,7 @@ final class RunnerFiles {
         catch(IOException|RuntimeException failed){
             // Only this fresh controller-owned publication marker is invalidated; all
             // original source and collected evidence remain available for recovery.
-            try(var dir=secureRoot(root)){
+            try(var dir=RunnerDirectory.open(root)){
                 try{dir.deleteFile(Path.of("SAVE.complete"));}
                 catch(NoSuchFileException absent){/* No marker was created. */}
             }catch(IOException|RuntimeException invalidationFailure){failed.addSuppressed(invalidationFailure);}

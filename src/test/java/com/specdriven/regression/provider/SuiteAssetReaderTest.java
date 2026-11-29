@@ -3,6 +3,7 @@ package com.specdriven.regression.provider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.specdriven.regression.io.PosixFiles;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,16 +20,16 @@ class SuiteAssetReaderTest {
         Path root = directory.toRealPath();
         Path folder = Files.createDirectory(root.resolve("queries"));
         Path file = Files.writeString(folder.resolve("語句.sql"), "SELECT '資料'");
-        try (var stream = PosixSuiteFile.open(file)) {
+        try (var stream = PosixFiles.open(file)) {
             assertThat(new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("SELECT '資料'");
         }
-        assertThatThrownBy(() -> PosixSuiteFile.open(folder)).isInstanceOf(java.io.IOException.class);
+        assertThatThrownBy(() -> PosixFiles.open(folder)).isInstanceOf(java.io.IOException.class);
 
         Path alias = Files.createSymbolicLink(root.resolve("alias"), folder);
-        assertThatThrownBy(() -> PosixSuiteFile.open(alias.resolve(file.getFileName())))
+        assertThatThrownBy(() -> PosixFiles.open(alias.resolve(file.getFileName())))
                 .isInstanceOf(java.io.IOException.class);
         Path fileAlias = Files.createSymbolicLink(root.resolve("query-link.sql"), file);
-        assertThatThrownBy(() -> PosixSuiteFile.open(fileAlias)).isInstanceOf(java.io.IOException.class);
+        assertThatThrownBy(() -> PosixFiles.open(fileAlias)).isInstanceOf(java.io.IOException.class);
     }
 
     @Test
@@ -45,7 +46,7 @@ class SuiteAssetReaderTest {
     @Test
     @EnabledOnOs(OS.LINUX)
     void linuxReaderRejectsAnOpenedDevice() {
-        assertThatThrownBy(() -> PosixSuiteFile.open(Path.of("/dev/null")))
+        assertThatThrownBy(() -> PosixFiles.open(Path.of("/dev/null")))
                 .isInstanceOf(java.io.IOException.class).hasMessageContaining("not a regular file");
     }
 

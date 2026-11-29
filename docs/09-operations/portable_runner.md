@@ -6,9 +6,9 @@ Executable cases/config/sanitized data/oracles stay in their owning product/serv
 
 ## Filesystem support
 
-Source admission, remote-runner evidence collection and durable saves require the Java filesystem provider to implement [SecureDirectoryStream](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/SecureDirectoryStream.html) on the filesystem root. These operations resolve children relative to open directory handles. When the capability is absent, the runner reports `secure_directory_operations_unavailable`. Use a verified Linux runner for these operations.
+The Java 17 runner supports source admission, evidence collection and durable saves on Linux and macOS. Linux uses the JDK's `SecureDirectoryStream`. On the default macOS filesystem, the runner uses the existing JNA dependency to open each physical directory with Darwin's `openat` and `O_NOFOLLOW`. Reads, exclusive file creation and completion-marker removal use the open parent descriptor. A save must also complete its file and directory syncs and readback checks.
 
-On the macOS arm64 host tested with Homebrew OpenJDK 17.0.20.1, the provider returned `UnixDirectoryStream`. On this host, the packaged CLI, v0.3 release profile, usage kit and local Swarm module consumer were verified. Supply a physical temporary directory to tests that require canonical paths. This resolves the macOS `/var` symlink condition; the filesystem capability is a separate prerequisite.
+Use physical paths for admitted inputs and outputs. The framework creates its private reviewed-input snapshot under the physical JVM scratch directory. JUnit also supplies a physical path for each temporary fixture, including when macOS places the system temporary directory under the `/var` symlink.
 
 ## Source admission
 
