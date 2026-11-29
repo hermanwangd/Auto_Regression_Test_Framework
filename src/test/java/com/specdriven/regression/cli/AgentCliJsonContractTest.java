@@ -97,6 +97,7 @@ class AgentCliJsonContractTest {
         assertEnvelope(response, "run", "failed");
         assertThat(response.at("/primary_failure/failure_code").asText()).isEqualTo("ASSERTION_FAILED");
         assertThat(response.at("/data/cleanup_failures/0/failure_code").asText()).isEqualTo("DB_CLEANUP_FAILED");
+        assertThat(response.at("/data/cleanup_failures/0/message").asText()).isNotBlank();
         assertThat(response.at("/artifacts/result_json").asText()).isNotBlank();
     }
 

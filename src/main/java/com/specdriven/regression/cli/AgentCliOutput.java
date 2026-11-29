@@ -118,7 +118,8 @@ final class AgentCliOutput {
                 value.put("test_case_id", failure.path("test_case_id").asText(""));
                 value.put("step_id", failure.path("step_id").asText(""));
                 value.put("failure_code", failure.path("failure_code").asText(""));
-                value.put("message", diagnostic(failure.path("message").asText("")));
+                String reason = failure.path("reason").asText("");
+                value.put("message", diagnostic(reason.isBlank() ? failure.path("message").asText("") : reason));
                 value.put("owner_action", diagnostic(failure.path("owner_action").asText("")));
                 values.add(value);
             }

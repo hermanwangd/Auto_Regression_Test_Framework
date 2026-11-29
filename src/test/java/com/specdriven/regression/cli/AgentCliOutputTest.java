@@ -44,7 +44,7 @@ class AgentCliOutputTest {
             failure.put("test_case_id", "TC-" + i);
             failure.put("step_id", "cleanup");
             failure.put("failure_code", "DB_CLEANUP_FAILED");
-            failure.put("message", "password=raw-secret");
+            failure.put("reason", "password=raw-secret");
             failure.put("owner_action", "Inspect cleanup evidence.");
             failures.add(failure);
         }
@@ -54,6 +54,7 @@ class AgentCliOutputTest {
         AgentCliOutput.BoundedMaps boundedCleanup = AgentCliOutput.cleanupFailures(result);
         assertThat(boundedCleanup.values()).hasSize(AgentCliOutput.MAX_CLEANUP_FAILURES);
         assertThat(boundedCleanup.truncated()).isTrue();
+        assertThat(boundedCleanup.values().get(0).get("message")).asString().isNotBlank();
         assertThat(boundedCleanup.values().toString()).doesNotContain("raw-secret");
     }
 }
