@@ -111,7 +111,12 @@ class AgentCliJsonContractTest {
         JsonNode groupDryRun = json(execute("run", "--suite", GROUP.toString(), "--profile", "local_v03",
                 "--dry-run", "--format", "json"), 0);
         assertEnvelope(groupDryRun, "run", "dry_run_ready");
-        assertThat(groupDryRun.at("/data/provider_runtime_invoked").asBoolean()).isFalse();
+        assertThat(groupDryRun.at("/data/dry_run").asBoolean()).isTrue();
+        assertThat(groupDryRun.at("/data/selected_test_case").textValue()).isEmpty();
+        assertThat(groupDryRun.at("/data/provider_runtime_invoked").booleanValue()).isFalse();
+        assertThat(groupDryRun.at("/data/steps").findValuesAsText("child_id"))
+                .contains("REST-001", "SOAP-001", "GRPC-001");
+        assertThat(groupDryRun.at("/data/steps").findValues("inputs")).isEmpty();
 
         JsonNode legacyDryRun = json(execute("run", "--suite", LEGACY.toString(), "--dry-run", "--format", "json"), 0);
         assertEnvelope(legacyDryRun, "run", "dry_run_ready");
@@ -120,8 +125,52 @@ class AgentCliJsonContractTest {
         JsonNode groupRun = json(execute("run", "--suite", GROUP.toString(), "--profile", "local_v03",
                 "--format", "json"), 0);
         assertEnvelope(groupRun, "run", "passed");
+        assertThat(groupRun.at("/data/provider_runtime_invoked").booleanValue()).isTrue();
+        assertThat(groupRun.at("/data/provider_runtime_executed").booleanValue()).isTrue();
+        assertThat(groupRun.at("/data/cleanup_failures").isArray()).isTrue();
         assertThat(Path.of(groupRun.at("/artifacts/result_json").asText())).isRegularFile();
         assertThat(Path.of(groupRun.at("/artifacts/suite_summary_json").asText())).isRegularFile();
+    }
+
+    @Test
+    void groupDiagnosticsRespectExpectedChildOutcomesAndRetainCleanupEvidence() throws Exception {
+        Path childRoot = CLEANUP_FAILURE.getParent();
+        Path copy = tempDir.resolve("child");
+        try (var tree = Files.walk(childRoot)) {
+            for (Path source : tree.toList()) {
+                Files.copy(source, copy.resolve(childRoot.relativize(source)));
+            }
+        }
+        Path manifest = tempDir.resolve("suite_manifest.yaml");
+        String group = """
+                manifest_version: v0.3
+                suite_id: DIAGNOSTIC-GROUP
+                profile: local_v03
+                child_suites:
+                  - id: DB-CHILD
+                    ref: child/suite_manifest.yaml
+                    profile: local_v03
+                    expected_status: %s
+                """;
+        Files.writeString(manifest, group.formatted("passed"));
+        JsonNode failed = json(execute("run", "--suite", manifest.toString(), "--profile", "local_v03", "--format", "json"), 1);
+        assertEnvelope(failed, "run", "failed");
+        assertThat(failed.at("/primary_failure/failure_code").textValue()).isEqualTo("ASSERTION_FAILED");
+        assertThat(failed.at("/data/cleanup_failures/0/child_id").textValue()).isEqualTo("DB-CHILD");
+        assertThat(failed.at("/data/cleanup_failures/0/failure_code").textValue()).isEqualTo("DB_CLEANUP_FAILED");
+
+        Files.writeString(manifest, group.formatted("failed"));
+        JsonNode matched = json(execute("run", "--suite", manifest.toString(), "--profile", "local_v03", "--format", "json"), 0);
+        assertEnvelope(matched, "run", "passed");
+        assertThat(matched.at("/primary_failure").size()).isZero();
+        assertThat(matched.at("/data/observed_status").textValue()).isEqualTo("failed");
+        assertThat(matched.at("/data/expected_failed_observed_count").intValue()).isOne();
+        assertThat(matched.at("/data/cleanup_failures/0/message").textValue()).isNotBlank();
+
+        JsonNode blocked = json(execute("run", "--suite", manifest.toString(), "--profile", "wrong", "--format", "json"), 1);
+        assertEnvelope(blocked, "run", "blocked");
+        assertThat(blocked.at("/data/provider_runtime_invoked").booleanValue()).isFalse();
+        assertThat(blocked.at("/data/run_id").textValue()).isEmpty();
     }
 
     @Test
@@ -163,6 +212,25 @@ class AgentCliJsonContractTest {
         assertThat(report.exit()).isEqualTo(1);
         assertThat(MAPPER.readTree(report.stdout()).path("schema_version").asText()).isEmpty();
         assertThat(MAPPER.readTree(report.stdout()).path("report_status").asText()).isEqualTo("failed");
+    }
+
+    @Test
+    void malformedAgentInvocationsReturnUsageBeforeCreatingFilesOrRunningASuite() throws Exception {
+        Path destination = tempDir.resolve("must-not-be-created");
+        for (String[] args : List.of(
+                new String[]{"run", "--root", tempDir.toString(), "--suite", GROUP.toAbsolutePath().toString(),
+                        "--profile", "local_v03", "--dryrun", "--format=json"},
+                new String[]{"run", "--root", tempDir.toString(), "--suite", GROUP.toAbsolutePath().toString(),
+                        "--profile", "local_v03", "--dry-run=false", "--format", "json"},
+                new String[]{"init-suite", "--provider", "rest_client", "--out", destination.toString(),
+                        "--format", "json", "--format", "text"},
+                new String[]{"validate", "--help", "--format", "json"},
+                new String[]{"validate", "--suite", "missing", "--root", "bad\0path", "--format", "json"})) {
+            assertEnvelope(json(execute(args), 2), args[0], "usage_error");
+        }
+        assertThat(destination).doesNotExist();
+        assertThat(tempDir.resolve("target")).doesNotExist();
+        assertEnvelope(json(execute("validate", "--suite=" + GROUP, "--format=json"), 0), "validate", "passed");
     }
 
     private void assertEnvelope(JsonNode response, String command, String status) {

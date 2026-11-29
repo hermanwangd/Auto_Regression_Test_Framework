@@ -87,11 +87,11 @@
     "scripts/public-projects/nats-payload.json": "637e3485302117f4a8039145aefd2a5021620c693b43bf8fff312724620b6fd7",
     "scripts/public-projects/nats.py": "c49dd76a7828e64d90b20c371c47ad5ecb5b41c2b6b52ac3901c57a898064a1a",
     "scripts/public-projects/test_nats.py": "9fb9736b01f743f5b311512da560ba9427f896669c49ff813595f8a643bb3ca5",
-    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "db574af78a789d75208f60c5a384be58e2ce19551f0ef6e34eba4a8253c95f16",
+    "src/main/java/com/specdriven/regression/cli/RegressionCommand.java": "85e0edab223bda4c03589a67456289347e3d37c4732222920c0524a1fffe708e",
     "src/main/java/com/specdriven/regression/contract/ContractBaselineService.java": "15c38f07e7a0a85cadaa0a93681dacddb6ac2f20fbe498c79732d5e79818385c",
     "src/main/java/com/specdriven/regression/contract/ResultDocumentReader.java": "ce920ae467378054d15782d1945cffa900281d3bb9d0e1370f79372620998e09",
     "src/main/java/com/specdriven/regression/contract/v03/adapter/NatsV03Adapter.java": "9f10f70d3f42db7fc11499930ff42c385e8725de8ef7618735ee14f76e09b05b",
-    "src/main/java/com/specdriven/regression/evidence/EvidenceHardeningService.java": "482caf4f772065d917517a665bc1c7128fc4217f2e5a6eab747af4aed25a4f5c",
+    "src/main/java/com/specdriven/regression/evidence/EvidenceHardeningService.java": "0d17f12c23f3e77db0c6e3007f5fc7d6cb4b5787fc3f28f0a0f710615b84c1aa",
     "src/main/java/com/specdriven/regression/producttest/ProductTestHandoffService.java": "0ba189449065eb827996d1f6845b7e6ff8628ebf2f93f746ac918d0784c75fbf",
     "src/main/java/com/specdriven/regression/producttest/ReviewedNativeCapability.java": "6429093908a14d10865ad03b6d6738a15571a2afaee6eec08111ad78c6375ad8",
     "src/main/java/com/specdriven/regression/provider/nats/NatsProviderRuntime.java": "db287d9a63943c52d9dbfcd1ed090b42b2497a79b66315a20e8a2c9cbb8259ca",
@@ -117,7 +117,7 @@
     "integrations/swarm-product-test/src/main/java/com/featuredeliveryintelligence/fdi/producttest/JavaChildProcess.java": "f8b31449dbb3d1dde558311b42d3368c14f333f3039406ab4782aeb29ce78f40",
     "src/main/java/com/specdriven/regression/application/SuiteDocuments.java": "4f1298b47311ef26f573566be5fbe5ff2c18697222ef6e7aff1769f71e1e1547",
     "src/main/java/com/specdriven/regression/application/SuiteValidation.java": "0ba3954e217b9714ec322eded7b235b78043e4cf113c80cd6f710c024b6ea0f7",
-    "src/main/java/com/specdriven/regression/application/SuiteExecution.java": "8aab8806c0fd29e740577518ad405c5be5ed6c352cbf2b3dc84ab4c1e1366c10",
+    "src/main/java/com/specdriven/regression/application/SuiteExecution.java": "b8661a08929ec3b2ec8764075ecff318e6084409a2e09703c349c667fabfd4ef",
     "src/main/java/com/specdriven/regression/application/SuiteReporting.java": "d61249253125c125e59474b663f901bcf66906e45106e2af5f1d8017b984f9d5",
     "src/main/java/com/specdriven/regression/cli/DriverDiagnostics.java": "00dec84febf55d6260fd97f71c2e8fc867494e442989eae1e7d1848dae7a2727",
     "src/main/java/com/specdriven/regression/cli/LegacyProjectCommands.java": "21c70bd0c6007fcf236870e22fc7dedd07752bfc04af1a1ae5e6c4a7b3532e14",
@@ -126,7 +126,7 @@
     "src/main/java/com/specdriven/regression/contract/v03/V03SuiteMetadata.java": "5c4caee5bb8c77c0e7c08734655759e68d10e58801658574ec3c305c974db3b3",
     "src/main/java/com/specdriven/regression/report/RunTraceabilityIndex.java": "b1e833d025db62782f8e6d446d11d438b2a840d150e2b9d3e6e76568a304fe84",
     "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java": "05447348aa69c065c8ff3e883ded0e798cf555d84507ce2412d0a01c63730213",
-    "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java": "43f22d4d5ee35e5ef3d671c500f6ebe71ebc51167f09b7348691002fdcc51fbf",
-    "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java": "f56b0a80e16dc330cb51187b4a9105fe411177bc77734fae241bb6d28a9b5755"
+    "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java": "115fe3f18eebed7b1f7446806801362a4de6c127e6fed15cb24ed2716bbfb8e6",
+    "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java": "74b2b45bb1437f9c157600f9391c7981869f1041b63566073f941c391c2040f1"
   }
 }

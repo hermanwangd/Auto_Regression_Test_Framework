@@ -126,6 +126,9 @@ public class RegressionCommand {
             return "VALID".equals(info.get("descriptor_status")) ? 0 : 2;
         }
         if (command.startsWith("runner-")) return new com.specdriven.regression.runner.RunnerCommand().execute(args, out, err);
+        if (AgentCliCommand.requestsJson(command, args)) {
+            return agent.execute(command, args, out, err);
+        }
         Map<String, String> options = parseOptions(args);
         Path root = Path.of(options.getOrDefault("--root", "."));
 
@@ -136,9 +139,6 @@ public class RegressionCommand {
         if (options.containsKey("--help") || options.containsKey("-h")) {
             printCommandUsage(command, out);
             return 0;
-        }
-        if (AgentCliCommand.supports(command, options)) {
-            return agent.execute(command, args, root, options, out, err);
         }
 
         if ("run".equals(command) && options.containsKey("--suite")

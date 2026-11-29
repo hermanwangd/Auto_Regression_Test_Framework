@@ -2,7 +2,13 @@ package com.specdriven.regression.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.specdriven.regression.contract.ContractBaselineService.ContractFinding;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -44,17 +50,72 @@ class AgentCliOutputTest {
             failure.put("test_case_id", "TC-" + i);
             failure.put("step_id", "cleanup");
             failure.put("failure_code", "DB_CLEANUP_FAILED");
-            failure.put("reason", "password=raw-secret");
+            failure.put("reason", "Cleanup timed out.");
             failure.put("owner_action", "Inspect cleanup evidence.");
             failures.add(failure);
         }
         Path result = tempDir.resolve("result.json");
-        Files.writeString(result, new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(
+        Files.writeString(result, new ObjectMapper().writeValueAsString(
                 Map.of("cleanup_failures", failures)));
-        AgentCliOutput.BoundedMaps boundedCleanup = AgentCliOutput.cleanupFailures(result);
+        AgentCliOutput.BoundedMaps boundedCleanup = AgentCliOutput.runtimeDiagnostics(result).cleanupFailures();
         assertThat(boundedCleanup.values()).hasSize(AgentCliOutput.MAX_CLEANUP_FAILURES);
         assertThat(boundedCleanup.truncated()).isTrue();
-        assertThat(boundedCleanup.values().get(0).get("message")).asString().isNotBlank();
+        assertThat(boundedCleanup.values().get(0).get("message")).isEqualTo("Cleanup timed out.");
         assertThat(boundedCleanup.values().toString()).doesNotContain("raw-secret");
+    }
+
+    @Test
+    void writesStrictUtf8IndependentOfConsoleEncodingAndReturnsOutputFailure() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream errors = new ByteArrayOutputStream();
+        try (PrintStream out = new PrintStream(bytes, true, StandardCharsets.US_ASCII);
+                PrintStream err = new PrintStream(errors, true, StandardCharsets.UTF_8)) {
+            assertThat(AgentCliOutput.usage("run", "請檢查測試", out, err)).isEqualTo(2);
+            assertThat(new ObjectMapper().readTree(bytes.toByteArray()).at("/primary_failure/message").textValue())
+                    .isEqualTo("請檢查測試");
+            assertThat(bytes.toByteArray()).endsWith((byte) '\n');
+            assertThat(errors.size()).isZero();
+
+            try (PrintStream broken = new PrintStream(new OutputStream() {
+                @Override public void write(int value) throws IOException { throw new IOException("closed"); }
+            })) {
+                assertThat(AgentCliOutput.emit("validate", "passed", Map.of(), List.of(), Map.of(), Map.of(),
+                        false, 0, broken, err)).isEqualTo(1);
+            }
+            assertThat(errors.toString(StandardCharsets.UTF_8)).contains("agent_json_status: failed");
+        }
+    }
+
+    @Test
+    void withholdsFailedMaskingAndDistinguishesUnavailableFromAbsentResult() throws Exception {
+        Path result = tempDir.resolve("result.json");
+        AgentCliOutput.RuntimeDiagnostics absent = AgentCliOutput.runtimeDiagnostics(null);
+        assertThat(absent.readable()).isTrue();
+        assertThat(absent.primaryFailure()).isEmpty();
+        AgentCliOutput.RuntimeDiagnostics missing = AgentCliOutput.runtimeDiagnostics(result);
+        assertThat(missing.readable()).isFalse();
+        assertThat(missing.primaryFailure()).containsEntry("failure_code", "RESULT_EVIDENCE_UNAVAILABLE");
+
+        Files.writeString(result, new ObjectMapper().writeValueAsString(Map.of(
+                "failure", Map.of("code", "ASSERTION_FAILED", "reason", "do-not-project", "password", "raw-secret"),
+                "cleanup_failures", List.of(Map.of("message", "do-not-project")))));
+        AgentCliOutput.RuntimeDiagnostics masked = AgentCliOutput.runtimeDiagnostics(result);
+        assertThat(masked.maskingFailed()).isTrue();
+        assertThat(masked.primaryFailure()).containsEntry("failure_code", "SECRET_GUARDRAIL_ERROR");
+        assertThat(masked.cleanupFailures().values()).isEmpty();
+        assertThat(masked.toString()).doesNotContain("raw-secret", "do-not-project");
+
+        Files.writeString(result, "{invalid");
+        assertThat(AgentCliOutput.runtimeDiagnostics(result).readable()).isFalse();
+    }
+
+    @Test
+    void truncationMarkerFitsTheDiagnosticFieldWithoutSplittingAUnicodeCharacter() {
+        String input = "x".repeat(2032) + "😀" + "x".repeat(30);
+        String message = (String) AgentCliOutput.primaryFailure("FAIL", "CONFIGURATION_ERROR", input, "")
+                .get("message");
+        assertThat(message.length()).isLessThanOrEqualTo(2048);
+        assertThat(message).endsWith("... [truncated]");
+        assertThat(new String(message.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)).isEqualTo(message);
     }
 }

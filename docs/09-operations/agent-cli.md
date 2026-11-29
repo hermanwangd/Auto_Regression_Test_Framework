@@ -54,16 +54,19 @@ Stdout contains exactly one UTF-8 JSON object. No progress text, ANSI formatting
 }
 ```
 
+JSON mode rejects unknown arguments, missing option values, and repeated options before executing. The repeatable `--driver-path` option accepts multiple driver paths. Use `--help` by itself for human-readable help. After `init-suite`, run the returned `data.next_commands` from `artifacts.suite_dir`.
+
 Every response contains all envelope fields. `primary_failure` is `{}` when no primary failure or finding is available. Unknown guide entries retain the actual failure code and use empty guide fields; the runner does not invent an explanation.
 
 ## Dry-run data
 
-Dry-run sets `provider_runtime_invoked` to `false` and adds bounded `steps`. A step contains logical test case, phase, target, provider contract/type, runtime mode, profile, and operation fields. Raw provider `inputs`, credentials, request bodies, and expected-result documents are not copied into this response. Use the plan digest and canonical artifacts for detailed review.
+Dry-run sets `provider_runtime_invoked` to `false` and adds bounded `steps`. A step contains logical test case, phase, target, provider contract/type, runtime mode, profile, and operation fields. Raw provider `inputs`, credentials, request bodies, and expected-result documents are not copied into this response. Use the plan digest and canonical artifacts for detailed review. Group dry-runs return steps in manifest order, tagged with `child_id` and capped at 128 across all children. Legacy v0.2 steps describe the resolved target and provider.
 
 ## Findings and failures
 
 - Findings retain source order and include file/field paths, actual failure code/category, owner action, and any checked-in guide fields.
-- Runtime `primary_failure` remains distinct from `data.cleanup_failures`.
+- Runtime `primary_failure` remains distinct from `data.cleanup_failures`. For a suite group, `status` and the exit code reflect whether its declared child outcomes were satisfied. `data.observed_status` records the aggregate runner status. A child that fails as expected can therefore satisfy the group while still contributing cleanup diagnostics tagged with its `child_id`.
+- Runtime flags describe provider operations reported by the runner. Groups report whether any child invoked a provider. Pre-dispatch errors can return an empty `data` object.
 - Artifact paths are absolute and normalized. Their presence does not imply evidence validity or release eligibility.
 - Exit codes remain `0` for success/ready, `1` for validation/execution/write failure, and `2` for usage or invalid scaffold input.
 - `truncated` is true when findings, dry-run steps, or cleanup failures exceed their checked-in limits.

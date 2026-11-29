@@ -1,13 +1,13 @@
 package com.specdriven.regression.cli;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.specdriven.regression.contract.ContractBaselineService.ContractFinding;
+import com.specdriven.regression.contract.ResultDocumentReader;
 import com.specdriven.regression.contract.v03.V03OutputRedactor;
+import com.specdriven.regression.evidence.EvidenceHardeningService;
 import com.specdriven.regression.report.FailureCodeGuide;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +21,7 @@ final class AgentCliOutput {
     static final int MAX_STEPS = 128;
     static final int MAX_CLEANUP_FAILURES = 32;
     private static final int MAX_DIAGNOSTIC_CHARS = 2048;
+    private static final String TRUNCATION_MARKER = "... [truncated]";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private AgentCliOutput() {}
@@ -51,7 +52,7 @@ final class AgentCliOutput {
         for (int index = 0; index < Math.min(findings.size(), MAX_FINDINGS); index++) {
             mappedFindings.add(finding(findings.get(index)));
         }
-        Map<String, Object> primary = primaryFailure.isEmpty() && !findings.isEmpty()
+        Map<String, Object> primary = exit != 0 && primaryFailure.isEmpty() && !findings.isEmpty()
                 ? primaryFailure(findings.get(0).failureCode(), findings.get(0).category(), findings.get(0).reason(),
                         findings.get(0).ownerAction())
                 : primaryFailure;
@@ -65,13 +66,15 @@ final class AgentCliOutput {
         response.put("artifacts", artifacts);
         response.put("truncated", truncated || findings.size() > MAX_FINDINGS);
         try {
-            out.println(MAPPER.writeValueAsString(response));
-            return exit;
+            out.write(MAPPER.writeValueAsBytes(response));
+            out.write('\n');
+            if (!out.checkError()) return exit;
         } catch (IOException error) {
-            err.println("agent_json_status: failed");
-            err.println("owner_action: Inspect the JSON serialization failure without retrying provider execution.");
-            return 1;
+            // A broken output stream and a serialization error both prevent delivering the envelope.
         }
+        err.println("agent_json_status: failed");
+        err.println("owner_action: Inspect the JSON output failure without retrying provider execution.");
+        return 1;
     }
 
     static Map<String, Object> finding(ContractFinding finding) {
@@ -91,11 +94,6 @@ final class AgentCliOutput {
         return value;
     }
 
-    static Map<String, Object> primaryFailure(Map<String, Object> failure) {
-        return primaryFailure(text(failure.get("code")), text(failure.get("classification")),
-                text(failure.get("reason")), text(failure.get("owner_action")));
-    }
-
     static Map<String, Object> primaryFailure(String code, String category, String message, String ownerAction) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("failure_code", text(code));
@@ -106,27 +104,52 @@ final class AgentCliOutput {
         return value;
     }
 
-    static BoundedMaps cleanupFailures(Path resultJson) {
-        if (resultJson == null || !Files.isRegularFile(resultJson)) return new BoundedMaps(List.of(), false);
+    record RuntimeDiagnostics(Map<String, Object> primaryFailure, BoundedMaps cleanupFailures,
+            boolean readable, boolean maskingFailed) {}
+
+    static RuntimeDiagnostics runtimeDiagnostics(Path resultJson) {
+        BoundedMaps empty = new BoundedMaps(List.of(), false);
+        if (resultJson == null) return new RuntimeDiagnostics(Map.of(), empty, true, false);
         try {
-            JsonNode failures = MAPPER.readTree(resultJson.toFile()).get("cleanup_failures");
-            if (failures == null || !failures.isArray()) return new BoundedMaps(List.of(), false);
-            List<Map<String, Object>> values = new ArrayList<>();
-            for (int index = 0; index < Math.min(failures.size(), MAX_CLEANUP_FAILURES); index++) {
-                JsonNode failure = failures.get(index);
-                Map<String, Object> value = new LinkedHashMap<>();
-                value.put("test_case_id", failure.path("test_case_id").asText(""));
-                value.put("step_id", failure.path("step_id").asText(""));
-                value.put("failure_code", failure.path("failure_code").asText(""));
-                String reason = failure.path("reason").asText("");
-                value.put("message", diagnostic(reason.isBlank() ? failure.path("message").asText("") : reason));
-                value.put("owner_action", diagnostic(failure.path("owner_action").asText("")));
-                values.add(value);
+            ResultDocumentReader.Document snapshot = ResultDocumentReader.read(resultJson);
+            Map<String, Object> result = snapshot.fields();
+            if (result.isEmpty()) throw new IOException("Missing canonical result fields");
+            if (!new EvidenceHardeningService().validateResult(resultJson, snapshot).maskingPassed()) {
+                return new RuntimeDiagnostics(primaryFailure("SECRET_GUARDRAIL_ERROR", "SECURITY_ERROR",
+                        "Evidence masking failed. Run details were withheld.",
+                        "Correct the masking findings before sharing evidence."), empty, true, true);
             }
-            return new BoundedMaps(List.copyOf(values), failures.size() > MAX_CLEANUP_FAILURES);
+            Map<String, Object> primary = Map.of();
+            if (result.get("failure") instanceof Map<?, ?> failure && !text(failure.get("code")).isBlank()) {
+                String category = text(failure.get("classification"));
+                primary = primaryFailure(text(failure.get("code")),
+                        category.isBlank() ? text(failure.get("category")) : category,
+                        text(failure.get("reason")), text(failure.get("owner_action")));
+            }
+            return new RuntimeDiagnostics(primary, cleanupFailures(result.get("cleanup_failures")), true, false);
         } catch (IOException | RuntimeException error) {
-            return new BoundedMaps(List.of(), false);
+            return new RuntimeDiagnostics(primaryFailure("RESULT_EVIDENCE_UNAVAILABLE", "EVIDENCE_ERROR",
+                    "The run diagnostics could not be read.", "Inspect the canonical artifacts before retrying."),
+                    empty, false, false);
         }
+    }
+
+    private static BoundedMaps cleanupFailures(Object rows) throws IOException {
+        if (rows == null) return new BoundedMaps(List.of(), false);
+        if (!(rows instanceof List<?> failures)) throw new IOException("Invalid cleanup failure list");
+        List<Map<String, Object>> values = new ArrayList<>();
+        for (int index = 0; index < Math.min(failures.size(), MAX_CLEANUP_FAILURES); index++) {
+            if (!(failures.get(index) instanceof Map<?, ?> failure)) throw new IOException("Invalid cleanup failure");
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("test_case_id", text(failure.get("test_case_id")));
+            value.put("step_id", text(failure.get("step_id")));
+            value.put("failure_code", text(failure.get("failure_code")));
+            String reason = text(failure.get("reason"));
+            value.put("message", diagnostic(reason.isBlank() ? text(failure.get("message")) : reason));
+            value.put("owner_action", diagnostic(text(failure.get("owner_action"))));
+            values.add(value);
+        }
+        return new BoundedMaps(List.copyOf(values), failures.size() > MAX_CLEANUP_FAILURES);
     }
 
     static BoundedMaps boundedSteps(List<Map<String, Object>> steps) {
@@ -159,8 +182,9 @@ final class AgentCliOutput {
 
     private static String diagnostic(String value) {
         String masked = V03OutputRedactor.redactProviderDiagnostic(text(value));
-        return masked.length() <= MAX_DIAGNOSTIC_CHARS
-                ? masked
-                : masked.substring(0, MAX_DIAGNOSTIC_CHARS) + "... [truncated]";
+        if (masked.length() <= MAX_DIAGNOSTIC_CHARS) return masked;
+        int end = MAX_DIAGNOSTIC_CHARS - TRUNCATION_MARKER.length();
+        if (Character.isHighSurrogate(masked.charAt(end - 1))) end--;
+        return masked.substring(0, end) + TRUNCATION_MARKER;
     }
 }

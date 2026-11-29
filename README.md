@@ -1,6 +1,6 @@
 # Auto Regression Test Framework
 
-Spec Driven Auto Regression is a Java 17+ test framework. In v0.3, suite targets reference provider contracts and the selected Env_Profile supplies their bindings. The CLI writes a canonical result and evidence index for each run. [Architecture and v0.2 compatibility](docs/02-architecture/05_architecture_and_sequence.md)
+Spec Driven Auto Regression is a Spring Boot 4 / Java 17+ test framework. In v0.3, suite targets reference provider contracts and the selected Env_Profile supplies their bindings. The CLI writes a canonical result and evidence index for each run. [Architecture and v0.2 compatibility](docs/02-architecture/05_architecture_and_sequence.md)
 
 ## What This Framework Solves
 

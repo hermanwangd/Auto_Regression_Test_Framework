@@ -26,6 +26,9 @@ data:
   command_specific_fields: preserved_with_stable_snake_case_names
   dry_run_required_fields: [dry_run, selected_test_case, provider_runtime_invoked, steps]
   run_required_fields: [suite_id, test_count, passed_count, failed_count, provider_runtime_invoked, provider_runtime_executed]
+  before_suite_evaluation: empty_data_allowed
+  group_runtime_status: command_outcome_against_declared_child_expectations
+  group_observed_status: aggregate_runner_status
   provider_inputs: prohibited
   raw_expected_or_actual_documents: use_canonical_artifact_references
 primary_failure:

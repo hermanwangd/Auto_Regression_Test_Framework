@@ -103,18 +103,22 @@ public class EvidenceHardeningService {
                     "Provide an existing standard result JSON file."));
             return emptyResult(false, resultJson, findings);
         }
-        String resultText;
-        Map<String, Object> result;
+        ResultDocumentReader.Document document;
         try {
-            var document = ResultDocumentReader.read(resultJson);
-            resultText = document.text();
-            result = document.fields();
+            document = ResultDocumentReader.read(resultJson);
         } catch (IOException | RuntimeException e) {
             findings.add(finding(resultJson, "result", "invalid_result_json",
                     "Fix malformed result JSON before validating evidence."));
             return emptyResult(false, resultJson, findings);
         }
-        if (rawSecretDetected(resultText)) {
+        return validateResult(resultJson, document);
+    }
+
+    /** Checks the same bounded result snapshot the caller will project. */
+    public EvidenceValidationResult validateResult(Path resultJson, ResultDocumentReader.Document document) {
+        List<ContractFinding> findings = new ArrayList<>();
+        Map<String, Object> result = document.fields();
+        if (rawSecretDetected(document.text())) {
             findings.add(finding(resultJson, "result", "raw_secret",
                     "Mask passwords, tokens, JDBC URLs, credentials, Authorization headers, and private keys in result JSON."));
         }
