@@ -1,4 +1,6 @@
 package com.specdriven.regression.runner;
+import com.specdriven.regression.testsupport.SecureDirectorySupport;
+import org.junit.jupiter.api.condition.EnabledIf;
 import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
@@ -7,6 +9,7 @@ import com.specdriven.regression.discovery.ReleasePackageService;
 import com.specdriven.regression.productrepo.ProductRepoService;
 import java.io.*;import java.nio.file.*;import java.security.*;import java.util.*;
 import org.junit.jupiter.api.*;import org.junit.jupiter.api.io.TempDir;
+@EnabledIf(value = SecureDirectorySupport.CONDITION, disabledReason = "The test fixture requires SecureDirectoryStream")
 class BoundedEvidenceCollectorTest {
  static final ObjectMapper JSON=new ObjectMapper();@TempDir Path temp;Path source,spec,out;ObjectNode manifest;ArrayNode files;
  static String sha(byte[] b)throws Exception{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b));}

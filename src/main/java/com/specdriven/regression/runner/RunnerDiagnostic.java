@@ -3,7 +3,9 @@ import java.io.IOException;
 import java.util.Map;
 /** Finite public codes. Exception messages, paths and parser snippets are never exported. */
 final class RunnerDiagnostic {
+ static final String SECURE_DIRECTORY_OPERATIONS_UNAVAILABLE = "SECURE_DIRECTORY_OPERATIONS_UNAVAILABLE";
  private static final Map<String,String> KNOWN=Map.ofEntries(
+  Map.entry("secure_directory_operations_unavailable", SECURE_DIRECTORY_OPERATIONS_UNAVAILABLE),
   Map.entry("unknown_or_missing_fields","SCHEMA_FIELDS_INVALID"),
   Map.entry("object_required","SCHEMA_FIELDS_INVALID"),
   Map.entry("independent_lock_roots_options_required","LOCK_AND_TRUSTED_ROOT_BINDINGS_REQUIRED"),

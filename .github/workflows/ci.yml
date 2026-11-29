@@ -94,6 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
+      REQUIRE_RUNNER_SECURE_DIRECTORIES: 'true'
       MAVEN_OPTS: -Xmx1536m
       PROVIDER_CONFORMANCE_RECEIPTS: ${{ github.workspace }}/target/provider-conformance
     steps:

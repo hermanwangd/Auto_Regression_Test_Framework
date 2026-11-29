@@ -6,7 +6,7 @@ Executable cases/config/sanitized data/oracles stay in their owning product/serv
 
 ## Filesystem support
 
-Source admission, remote-runner evidence collection and durable saves require the Java filesystem provider to implement [SecureDirectoryStream](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/SecureDirectoryStream.html) on the filesystem root. These operations resolve children relative to open directory handles. When the capability is absent, the runner reports `secure_directory_operations_unavailable`. Use a verified Linux runner for these operations.
+Source admission, remote-runner evidence collection and durable saves require the Java filesystem provider to implement [SecureDirectoryStream](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/SecureDirectoryStream.html) on the filesystem root. These operations resolve children relative to open directory handles. When the capability is absent, `runner-package`, `runner-import` and `runner-export` exit with code 1, print `runner_status: BLOCKED` and report `runner_reason: SECURE_DIRECTORY_OPERATIONS_UNAVAILABLE` on stderr before creating output. Retry on a verified runner whose Java filesystem provider supports secure directory streams.
 
 On the macOS arm64 host tested with Homebrew OpenJDK 17.0.20.1, the provider returned `UnixDirectoryStream`. On this host, the packaged CLI, v0.3 release profile, usage kit and local Swarm module consumer were verified. Supply a physical temporary directory to tests that require canonical paths. This resolves the macOS `/var` symlink condition; the filesystem capability is a separate prerequisite.
 

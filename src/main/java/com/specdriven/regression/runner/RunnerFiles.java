@@ -41,12 +41,16 @@ final class RunnerFiles {
         Path p=Path.of(value);require(!p.isAbsolute()&&p.getNameCount()<=16&&p.normalize().equals(p),"unsafe_relative_path");
         for(String part:value.split("/",-1))require(!part.isBlank()&&!part.equals(".")&&!part.equals(".."),"unsafe_relative_path");return p;
     }
-    @SuppressWarnings("unchecked")
+    static SecureDirectoryStream<Path> requireSecureStream(DirectoryStream<Path> opened) throws IOException {
+        if (opened instanceof SecureDirectoryStream<Path> secure) return secure;
+        try (opened) {
+            throw new IllegalArgumentException("secure_directory_operations_unavailable");
+        }
+    }
+
     private static SecureDirectoryStream<Path> secureRoot(Path root)throws IOException{
         Path absolute=root.toAbsolutePath();require(absolute.normalize().equals(absolute),"unnormalized_root");
-        DirectoryStream<Path> opened=Files.newDirectoryStream(absolute.getRoot());
-        require(opened instanceof SecureDirectoryStream<?>,"secure_directory_operations_unavailable");
-        SecureDirectoryStream<Path> current=(SecureDirectoryStream<Path>)opened;
+        SecureDirectoryStream<Path> current = requireSecureStream(Files.newDirectoryStream(absolute.getRoot()));
         try{
             for(Path part:absolute){SecureDirectoryStream<Path> next=current.newDirectoryStream(part,LinkOption.NOFOLLOW_LINKS);current.close();current=next;}
             return current;

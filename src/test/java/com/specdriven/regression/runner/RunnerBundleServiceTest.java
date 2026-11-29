@@ -1,4 +1,6 @@
 package com.specdriven.regression.runner;
+import com.specdriven.regression.testsupport.SecureDirectorySupport;
+import org.junit.jupiter.api.condition.EnabledIf;
 import com.specdriven.regression.testsupport.FixtureGit;
 import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.*;
@@ -12,6 +14,7 @@ import java.security.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+@EnabledIf(value = SecureDirectorySupport.CONDITION, disabledReason = "The test fixture requires SecureDirectoryStream")
 class RunnerBundleServiceTest {
  static final ObjectMapper JSON=new ObjectMapper(); @TempDir Path temp;
  String mainCommit,serviceCommit;Path main,service,lock,roots;ObjectNode document,binding;

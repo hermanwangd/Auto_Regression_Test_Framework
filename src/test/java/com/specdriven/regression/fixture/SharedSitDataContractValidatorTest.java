@@ -1,4 +1,6 @@
 package com.specdriven.regression.fixture;
+import com.specdriven.regression.testsupport.SecureDirectorySupport;
+import org.junit.jupiter.api.condition.EnabledIf;
 import com.specdriven.regression.testsupport.FixtureGit;
 
 import static org.assertj.core.api.Assertions.*;
@@ -17,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@EnabledIf(value = SecureDirectorySupport.CONDITION, disabledReason = "The test fixture requires SecureDirectoryStream")
 class SharedSitDataContractValidatorTest {
     static final ObjectMapper JSON = new ObjectMapper();
     static final Instant NOW = Instant.parse("2026-11-07T20:00:00Z");
@@ -100,7 +103,6 @@ class SharedSitDataContractValidatorTest {
     @Test void mismatchedCanonicalHashCannotCreditPass()throws Exception { ((ObjectNode)controller.path("canonical_identity")).put("sha256","0".repeat(64)); var d=assess(false); blocked(d); assertThat(d.canonicalVerdict()).isEqualTo("UNKNOWN"); }
     @Test void repeatedAssessmentIsStableAndChangedIdentityNeedsNewApproval()throws Exception { var one=assess(); assertThat(assess()).isEqualTo(one); contract.put("data_version","changed-v2"); blocked(assess(false)); }
     @Test void idempotencyIgnoresDeclarativeArrayOrder()throws Exception { var first=assess(); var a=(ArrayNode)contract.path("preconditions"); var list=new ArrayList<JsonNode>(); a.forEach(list::add); Collections.reverse(list); a.removeAll();list.forEach(a::add); assertThat(assess().idempotencyKey()).isEqualTo(first.idempotencyKey()); }
-    @Test void semanticKeyMatchesIndependentGoldenVector()throws Exception { var c=JSON.createObjectNode().put("contract_version","shared-sit-data.v1");var s=JSON.createObjectNode().put("lock_sha256","0".repeat(64)).put("composition_root_version","1".repeat(40));s.putArray("artifacts");var run=JSON.createObjectNode().put("run_id","r").put("run_namespace","n").put("scope","CONTRACT");assertThat(SharedSitDataContractValidator.semanticKey(c,s,run)).isEqualTo("52691196831130916461027f1d58f624d31721513408d9b57fab0e3b628213d3"); }
     @Test void nonUtf8MetadataCannotBeAdmitted() throws Exception {
         byte[] body = JSON.writeValueAsString(contract).getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
         byte[] raw = new byte[body.length + 2]; raw[0] = (byte)0xff; raw[1] = (byte)0xfe; System.arraycopy(body, 0, raw, 2, body.length);

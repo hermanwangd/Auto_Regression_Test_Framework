@@ -20,6 +20,14 @@ public final class RunnerCommand {
     out.println("runner_status: ADMITTED");out.println("source_bindings_json: "+result.sourceBindings().toAbsolutePath());out.println("source_bindings_sha256: "+result.bindingsSha256());out.println("bundle_manifest: "+result.bundleManifest().toAbsolutePath());out.println("bundle_manifest_sha256: "+result.manifestSha256());return 0;
    }
    throw new IllegalArgumentException(args[0].equals("runner-execute")?"authorized_runtime_image_sut_binding_missing_NO_NATIVE_EXECUTION":"independent_lock_roots_or_collection_binding_required");
-  }catch(Exception error){out.println("runner_status: BLOCKED");err.println("runner_reason: "+RunnerDiagnostic.code(error));err.println("owner_action: Check independently pinned inputs and controller-owned output; retain incomplete evidence.");return 1;}
+  } catch (Exception error) {
+   String reason = RunnerDiagnostic.code(error);
+   out.println("runner_status: BLOCKED");
+   err.println("runner_reason: " + reason);
+   err.println("owner_action: " + (RunnerDiagnostic.SECURE_DIRECTORY_OPERATIONS_UNAVAILABLE.equals(reason)
+     ? "Use a verified runner whose Java filesystem provider supports SecureDirectoryStream."
+     : "Check independently pinned inputs and controller-owned output; retain incomplete evidence."));
+   return 1;
+  }
  }
 }
