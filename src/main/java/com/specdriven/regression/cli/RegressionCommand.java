@@ -66,6 +66,7 @@ public class RegressionCommand {
     private final LegacyProjectCommands project;
     private final SuiteValidation validation = new SuiteValidation();
     private final SuiteExecution execution;
+    private final AgentCliCommand agent;
     private final SuiteReporting reporting;
     private final ReportOutput reportOutput = new ReportOutput();
     private final V03DryRunRenderer dryRunRenderer = new V03DryRunRenderer();
@@ -104,6 +105,7 @@ public class RegressionCommand {
             InvocationRequirement requirement) {
         this.project = project;
         this.execution = new SuiteExecution(validation, requirement);
+        this.agent = new AgentCliCommand(validation, execution);
         this.reporting = new SuiteReporting(coverage);
     }
 
@@ -124,6 +126,9 @@ public class RegressionCommand {
             return "VALID".equals(info.get("descriptor_status")) ? 0 : 2;
         }
         if (command.startsWith("runner-")) return new com.specdriven.regression.runner.RunnerCommand().execute(args, out, err);
+        if (AgentCliCommand.requestsJson(command, args)) {
+            return agent.execute(command, args, out, err);
+        }
         Map<String, String> options = parseOptions(args);
         Path root = Path.of(options.getOrDefault("--root", "."));
 
@@ -168,10 +173,10 @@ public class RegressionCommand {
         out.println("usage: regress <command> [options]");
         out.println("commands:");
         out.println("  build-info --format json");
-        out.println("  validate --suite <suite_manifest> [--profile <profile>]");
-        out.println("  init-suite --provider <rest_client|cli_process|jdbc> --out <new_directory> [--suite-id <suite_id>]");
-        out.println("  run --suite <suite_manifest> --profile <profile> [--test-case <id>] [--driver-path <jar>] [--driver-dir <dir>]");
-        out.println("  run --suite <suite_manifest> --dry-run [--profile <profile>] [--test-case <id>]");
+        out.println("  validate --suite <suite_manifest> [--profile <profile>] [--format text|json]");
+        out.println("  init-suite --provider <rest_client|cli_process|jdbc> --out <new_directory> [--suite-id <suite_id>] [--format text|json]");
+        out.println("  run --suite <suite_manifest> --profile <profile> [--test-case <id>] [--driver-path <jar>] [--driver-dir <dir>] [--format text|json]");
+        out.println("  run --suite <suite_manifest> --dry-run [--profile <profile>] [--test-case <id>] [--format text|json]");
         out.println("  report --result <result_json> [--format text|yaml|json|html] [--out <report.html>] [--coverage-dir <dir>] [--coverage-catalog <json>] [--coverage-selection <json>] [--coverage-authority <json> --expected-coverage-authority-sha256 <sha256>]");
         out.println("  validate-evidence --result <result_json>");
         out.println("  doctor drivers [--driver-path <jar>] [--driver-dir <dir>]");
@@ -182,11 +187,11 @@ public class RegressionCommand {
     private void printCommandUsage(String command, PrintStream out) {
         switch (command) {
             case "run" -> {
-                out.println("usage: regress run --suite <suite_manifest> --profile <profile> [--test-case <id>] [--driver-path <jar>] [--driver-dir <dir>]");
-                out.println("       regress run --suite <suite_manifest> --dry-run [--profile <profile>] [--test-case <id>]");
+                out.println("usage: regress run --suite <suite_manifest> --profile <profile> [--test-case <id>] [--driver-path <jar>] [--driver-dir <dir>] [--format text|json]");
+                out.println("       regress run --suite <suite_manifest> --dry-run [--profile <profile>] [--test-case <id>] [--format text|json]");
             }
-            case "validate" -> out.println("usage: regress validate --suite <suite_manifest> [--profile <profile>]");
-            case "init-suite" -> out.println("usage: regress init-suite --provider <rest_client|cli_process|jdbc> --out <new_directory> [--suite-id <suite_id>]");
+            case "validate" -> out.println("usage: regress validate --suite <suite_manifest> [--profile <profile>] [--format text|json]");
+            case "init-suite" -> out.println("usage: regress init-suite --provider <rest_client|cli_process|jdbc> --out <new_directory> [--suite-id <suite_id>] [--format text|json]");
             case "report" -> out.println("usage: regress report --result <result_json> [--format text|yaml|json|html] [--out <report.html>] [--coverage-dir <dir>] [--coverage-catalog <json>] [--coverage-selection <json>] [--coverage-authority <json> --expected-coverage-authority-sha256 <sha256>]");
             case "validate-evidence" -> out.println("usage: regress validate-evidence --result <result_json>");
             case "doctor" -> out.println("usage: regress doctor drivers [--driver-path <jar>] [--driver-dir <dir>]");

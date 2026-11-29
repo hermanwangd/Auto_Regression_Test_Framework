@@ -1,4 +1,4 @@
 interface:
   display_name: "QA Suite Authoring"
   short_description: "Prepare reviewable regression suite proposals."
-  default_prompt: "Use $qa-suite-authoring to prepare a suite proposal with source refs, gaps, and explicit owner review; do not approve or execute drafts."
+  default_prompt: "Use $qa-suite-authoring to prepare a suite proposal with source refs and gaps. Parse agent-cli.v1 JSON for supported CLI calls, stop for owner review, never approve or execute drafts, and never retry ambiguous provider I/O."

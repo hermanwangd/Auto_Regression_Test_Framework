@@ -128,6 +128,37 @@ class PackagedCliSmokeIT {
                 .contains("nats.v0.3");
     }
 
+    @Test
+    void packagedJarEmitsAgentJsonOutsideRepositoryCwd() throws Exception {
+        Path suite = tempDir.resolve("agent-suite");
+        Path initOut = tempDir.resolve("agent-init.json");
+        Path initErr = tempDir.resolve("agent-init.err");
+        Process init = TestJvm.forPackagedJar(List.of("-Xmx256m"), "init-suite", "--provider", "rest_client",
+                "--suite-id", "PACKAGED-AGENT", "--out", suite.toString(), "--format", "json")
+                .directory(tempDir.toFile()).redirectOutput(initOut.toFile()).redirectError(initErr.toFile()).start();
+        assertThat(init.waitFor(20, TimeUnit.SECONDS)).isTrue();
+        String initJson = Files.readString(initOut);
+        assertThat(init.exitValue()).as(initJson + Files.readString(initErr)).isZero();
+        assertThat(Files.readString(initErr)).isBlank();
+        var initDocument = new com.fasterxml.jackson.databind.ObjectMapper().readTree(initJson);
+        assertThat(initDocument.at("/schema_version").asText()).isEqualTo("agent-cli.v1");
+        assertThat(initDocument.at("/status").asText()).isEqualTo("created");
+
+        Path validateOut = tempDir.resolve("agent-validate.json");
+        Path validateErr = tempDir.resolve("agent-validate.err");
+        Process validate = TestJvm.forPackagedJar(List.of("-Xmx256m"), "validate", "--suite",
+                suite.resolve("suite_manifest.yaml").toString(), "--profile", "local_v03", "--format", "json")
+                .directory(tempDir.toFile()).redirectOutput(validateOut.toFile()).redirectError(validateErr.toFile()).start();
+        assertThat(validate.waitFor(20, TimeUnit.SECONDS)).isTrue();
+        String validateJson = Files.readString(validateOut);
+        assertThat(validate.exitValue()).as(validateJson + Files.readString(validateErr)).isZero();
+        assertThat(Files.readString(validateErr)).isBlank();
+        var validateDocument = new com.fasterxml.jackson.databind.ObjectMapper().readTree(validateJson);
+        assertThat(validateDocument.at("/schema_version").asText()).isEqualTo("agent-cli.v1");
+        assertThat(validateDocument.at("/status").asText()).isEqualTo("passed");
+        assertThat(validateDocument.at("/data/suite_id").asText()).isEqualTo("PACKAGED-AGENT");
+    }
+
     private void copyDirectory(Path source, Path target) throws Exception {
         try (var paths = Files.walk(source)) {
             for (Path path : paths.sorted(Comparator.naturalOrder()).toList()) {

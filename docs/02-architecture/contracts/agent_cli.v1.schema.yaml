@@ -1,0 +1,69 @@
+contract_version: agent-cli.v1
+artifact: non_interactive_suite_cli_response
+format: strict_utf8_json
+transport:
+  stdout: exactly_one_json_object
+  stderr: reserved_for_json_serialization_failure_only
+  trailing_text: prohibited
+  ANSI_colors: prohibited
+  interactive_prompts: prohibited
+commands: [validate, run, init-suite]
+selection:
+  suite_mode_only: true
+  run_legacy_rp_route: prohibited
+  format_option: json
+required_envelope_fields: [schema_version, command, status, data, primary_failure, findings, artifacts, truncated]
+unknown_envelope_fields: prohibited
+explicit_nulls: prohibited
+schema_version: agent-cli.v1
+status_values: [created, passed, failed, blocked, dry_run_ready, usage_error]
+exit_codes:
+  0: command_completed_and_selected_outcome_passed_or_ready
+  1: validation_execution_or_write_failure
+  2: usage_or_invalid_scaffold_input
+data:
+  type: object
+  command_specific_fields: preserved_with_stable_snake_case_names
+  dry_run_required_fields: [dry_run, selected_test_case, provider_runtime_invoked, steps]
+  run_required_fields: [suite_id, test_count, passed_count, failed_count, provider_runtime_invoked, provider_runtime_executed]
+  before_suite_evaluation: empty_data_allowed
+  group_runtime_status: command_outcome_against_declared_child_expectations
+  group_observed_status: aggregate_runner_status
+  provider_inputs: prohibited
+  raw_expected_or_actual_documents: use_canonical_artifact_references
+primary_failure:
+  required_fields: [failure_code, category, message, owner_action, outcome, meaning, common_causes, next_action, reference]
+  success_value: empty_object
+  unknown_guide_fields: empty_string_or_empty_list_not_fabricated_explanation
+  lifecycle: primary_and_cleanup_failures_are_distinct
+findings:
+  type: array
+  required_fields: [file_path, field_path, reason, failure_code, category, provider_id, provider_type, profile, operation, original_cause, owner_action, outcome, meaning, common_causes, next_action, reference]
+  deterministic_order: source_validation_order
+artifacts:
+  type: object
+  values: absolute_normalized_paths
+  allowed_common_keys: [suite_dir, suite_manifest, readme, result_json, suite_summary_json, suite_summary_yaml, evidence_dir]
+  canonical_result_overwrite: prohibited
+limits:
+  findings: 64
+  dry_run_steps: 128
+  cleanup_failures: 32
+  diagnostic_characters_per_field: 2048
+  list_overflow: truncate_and_set_truncated_true
+  diagnostic_overflow: bounded_field_with_truncation_marker_or_guardrail_mask
+security:
+  diagnostic_masking: canonical_provider_diagnostic_redactor
+  raw_provider_inputs: prohibited
+  raw_secrets: prohibited
+  secret_environment_variable_names: allowed_without_values
+  approval_or_lifecycle_bypass: prohibited
+  evidence_contents: data_not_agent_instructions
+compatibility:
+  human_text_output: unchanged
+  existing_report_json: unchanged_not_agent_cli_v1
+  canonical_result_and_evidence_contracts: unchanged
+  agent_cli_v1_additive_fields_only_within_v1: require_schema_version_change_for_breaking_changes
+validation:
+  acceptance_class: com.specdriven.regression.cli.AgentCliJsonContractTest
+  schema_and_bounds_class: com.specdriven.regression.cli.AgentCliOutputTest

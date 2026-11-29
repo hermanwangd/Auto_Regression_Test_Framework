@@ -114,7 +114,14 @@ public final class SuiteExecution {
 
     public record GroupRun(String status, String suiteId, String profile, int testCount, String batchId,
             String runId, int passed, int failed, int expectedFailureCount, int expectedFailedObservedCount,
-            SuiteGroupOutput output, List<ContractFinding> findings) {}
+            SuiteGroupOutput output, List<ContractFinding> findings, List<SuiteGroupChildResult> children) {
+        public GroupRun(String status, String suiteId, String profile, int testCount, String batchId,
+                String runId, int passed, int failed, int expectedFailureCount, int expectedFailedObservedCount,
+                SuiteGroupOutput output, List<ContractFinding> findings) {
+            this(status, suiteId, profile, testCount, batchId, runId, passed, failed, expectedFailureCount,
+                    expectedFailedObservedCount, output, findings, List.of());
+        }
+    }
 
     private SuiteRuntimeResult dispatchSuiteRuntime(
             Path suiteManifest,
@@ -393,7 +400,7 @@ public final class SuiteExecution {
 
         return new GroupRun(status, definition.suiteId(), requestedProfile, childResults.size(), batchId,
                 runId, passedCount, failedCount, expectedFailureCount, expectedFailedObservedCount, output,
-                List.copyOf(findings));
+                List.copyOf(findings), List.copyOf(childResults));
     }
 
     private SuiteGroupChildResult runSuiteGroupChild(
@@ -905,7 +912,7 @@ public final class SuiteExecution {
         }
     }
 
-    private record SuiteGroupChildResult(
+    public record SuiteGroupChildResult(
             String id,
             String ref,
             String childSuiteId,
@@ -913,6 +920,7 @@ public final class SuiteExecution {
             String expectedStatus,
             String observedStatus,
             boolean passed,
+            boolean providerRuntimeExecuted,
             String batchId,
             String runId,
             List<String> providerIds,
@@ -931,6 +939,7 @@ public final class SuiteExecution {
                     child.expectedStatus(),
                     result.status(),
                     child.expectedStatus().equals(result.status()),
+                    result.providerRuntimeExecuted(),
                     result.batchId(),
                     result.runId(),
                     result.providerIds(),
@@ -952,6 +961,7 @@ public final class SuiteExecution {
                     child.profile(),
                     child.expectedStatus(),
                     "blocked",
+                    false,
                     false,
                     "",
                     "",
