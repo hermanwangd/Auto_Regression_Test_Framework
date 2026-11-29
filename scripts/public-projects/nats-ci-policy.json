@@ -127,6 +127,6 @@
     "src/main/java/com/specdriven/regression/report/RunTraceabilityIndex.java": "b1e833d025db62782f8e6d446d11d438b2a840d150e2b9d3e6e76568a304fe84",
     "src/main/java/com/specdriven/regression/report/FailureCodeGuide.java": "05447348aa69c065c8ff3e883ded0e798cf555d84507ce2412d0a01c63730213",
     "src/main/java/com/specdriven/regression/cli/AgentCliCommand.java": "43f22d4d5ee35e5ef3d671c500f6ebe71ebc51167f09b7348691002fdcc51fbf",
-    "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java": "2c2209993b4888e286a2a2dd3e8a273fe6ddcdef3d0627a702b5e5a9535cc231"
+    "src/main/java/com/specdriven/regression/cli/AgentCliOutput.java": "f56b0a80e16dc330cb51187b4a9105fe411177bc77734fae241bb6d28a9b5755"
   }
 }
