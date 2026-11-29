@@ -1,6 +1,6 @@
 # Auto Regression Test Framework
 
-Spec Driven Auto Regression is a Spring Boot 4 / Java 17+ test framework. In v0.3, suite targets reference provider contracts and the selected Env_Profile supplies their bindings. The CLI writes a canonical result and evidence index for each run. [Architecture and v0.2 compatibility](docs/02-architecture/05_architecture_and_sequence.md)
+Spec Driven Auto Regression is a Java 17+ test framework. In v0.3, suite targets reference provider contracts and the selected Env_Profile supplies their bindings. The CLI writes a canonical result and evidence index for each run. [Architecture and v0.2 compatibility](docs/02-architecture/05_architecture_and_sequence.md)
 
 ## What This Framework Solves
 
@@ -26,6 +26,18 @@ java -jar "$jar" init-suite --provider rest_client --out new-regression-suite
 ## Public Interface
 
 The supported runtime commands are `validate`, `run`, `report`, `validate-evidence`, `explain`, `init-suite`, and `doctor drivers`. [User guide](docs/09-operations/test_framework_user_guide.md) · [Authoring and debugging](docs/09-operations/authoring-debugging.md) · [Legacy v0.2 interface](docs/02-architecture/contracts/framework_usage_interface.v0.2.md)
+
+## Agent-first Authoring and Debugging
+
+Swarm and other non-interactive agents can append `--format json` to `init-suite`, `validate`, and suite-mode `run`. The single stdout document uses the versioned `agent-cli.v1` envelope with structured findings, primary and cleanup failures, bounded dry-run steps, and canonical artifact references. Existing human output and `report --format json` remain unchanged.
+
+```bash
+java -jar "$jar" init-suite --provider rest_client --out payment-regression --format json
+java -jar "$jar" validate --suite payment-regression/suite_manifest.yaml --profile local_v03 --format json
+java -jar "$jar" run --suite payment-regression/suite_manifest.yaml --profile local_v03 --dry-run --format json
+```
+
+See the [Agent CLI contract](docs/09-operations/agent-cli.md), [runtime schema](schemas/agent_cli.v1.schema.yaml), and [qa-suite-authoring skill](agent-skills/qa-suite-authoring/SKILL.md). Agents must stop for owner review, lifecycle promotion, SQL/executable approvals, secret-resolution failures, and ambiguous provider I/O.
 
 ## Provider Support
 

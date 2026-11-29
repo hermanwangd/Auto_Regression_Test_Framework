@@ -2,6 +2,8 @@
 
 This focused workflow covers suite creation, a fast authoring loop, failure explanation, and a read-only HTML evidence report. It does not replace the full user guide or provider contracts.
 
+AI agents should use the [Agent CLI contract](agent-cli.md): `init-suite`, `validate`, and suite-mode `run` support a single versioned JSON response with bounded findings, failures, dry-run steps, and artifact references.
+
 ## 1. Create a suite from a fixed template
 
 Bundled templates are available for `rest_client`, `cli_process`, and `jdbc`:
