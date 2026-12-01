@@ -14,7 +14,7 @@ import java.util.Map;
 
 final class ProviderCapabilityResultWriter {
 
-    static final String FRAMEWORK_VERSION = "0.3.2";
+    static final String FRAMEWORK_VERSION = "0.4.0";
 
     private ProviderCapabilityResultWriter() {
     }

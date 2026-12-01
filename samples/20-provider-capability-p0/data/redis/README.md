@@ -3,7 +3,7 @@
 Point the runner at a dedicated standalone Redis endpoint using `FRAMEWORK_REDIS_URI`. The URI requires a host and port, with optional credentials and database index. For example, use `redis://127.0.0.1:6379/0` for a local service. `rediss` uses the JVM trust store with hostname verification. The client has two-second connection and socket timeouts.
 
 ```sh
-java -jar target/spec-driven-auto-regression-0.3.2.jar run \
+java -jar target/spec-driven-auto-regression-0.4.0.jar run \
   --suite samples/20-provider-capability-p0/data/redis/suite_manifest.yaml --profile external_redis
 ```
 

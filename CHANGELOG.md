@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Run suite-mode DSL v0.3 with selected cases and suite groups. Authoring commands and the JSON CLI report validation findings, dry-run steps, failure codes and evidence paths.
+- Use MariaDB, MongoDB, Redis and S3-compatible storage in provider-backed tests. Additional adapters cover WebSocket events, SMTP mail, SFTP transfers and browser interactions.
+- Check JSON references and numeric assertions with stricter comparison rules. Run evidence records source and plan identity, primary failures and cleanup outcomes.
+- Run bundle admission, evidence collection and durable saves on macOS with Java 17. The Spring Boot executable JAR continues to provide the CLI.
+- CI publishes per-commit quality summaries, full-repository SAST results on main and native provider evidence. Native Db2 and company SIT require separate verification.
+
+The framework release is 0.4.0. Suites continue to use DSL v0.3. Existing reviewed product-test handoffs retain their contract-defined `framework_baseline` of `0.3.2`.
+
 ## 0.3.2
 
 Framework v0.3.2 completes the v0.3.1 external-profile resolution correction with native acceptance coverage and JDBC runtime hardening.
