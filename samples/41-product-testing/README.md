@@ -11,7 +11,7 @@ The checked-in review identities and future validity dates are fixtures, not act
 From the framework repository, prepare the local example:
 
 ```sh
-java -jar target/spec-driven-auto-regression-0.3.2.jar prepare-product-test-handoff \
+java -jar target/spec-driven-auto-regression-0.4.0.jar prepare-product-test-handoff \
   --suite samples/41-product-testing/reviewed_local/suite_manifest.yaml \
   --profile local_v03 \
   --review-input samples/41-product-testing/reviewed_local/review-input.json \
@@ -22,7 +22,7 @@ Preparation returns `prepared_not_approved`; it hashes and validates existing st
 
 ```sh
 REGRESS_REVIEWED_HANDOFF_SHA256="$(cat samples/41-product-testing/reviewed_local/handoff/reviewed-tests.json.sha256)" \
-  java -jar target/spec-driven-auto-regression-0.3.2.jar run \
+  java -jar target/spec-driven-auto-regression-0.4.0.jar run \
   --suite samples/41-product-testing/reviewed_local/suite_manifest.yaml --profile local_v03
 ```
 
