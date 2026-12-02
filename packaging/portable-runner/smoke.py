@@ -54,7 +54,7 @@ class LocalImageSmokes:
   for key in ['stdout','stderr']:require(sha(result[key]['path'])==result[key]['sha256'],'captured_log_changed')
   proof={'verified':True,'complete':None,'kind':'DURABLE_PACKAGING_LOGS_NO_NATIVE_ACK'};save(self.root/'evidence'/(resource['name']+'-retention.json'),proof);self.remove(resource,proof)
  def spec(self,name,files,canonical=None,run='public-image-diagnostic'):
-  versions={'runner':self.producer['framework_jar']['sha256'],'framework':'0.3.0' if canonical else '0.4.0','provider':'PUBLIC_SYNTHETIC_LOCAL_PACKAGING','source':self.producer['accepted_source_commit'],'bundle':'PUBLIC_SYNTHETIC','sut':'NOT_RUN'}
+  versions={'runner':self.producer['framework_jar']['sha256'],'framework':'0.3.0' if canonical else '0.4.1','provider':'PUBLIC_SYNTHETIC_LOCAL_PACKAGING','source':self.producer['accepted_source_commit'],'bundle':'PUBLIC_SYNTHETIC','sut':'NOT_RUN'}
   return {'schema_version':'runner-collection.v1','run_id':run,'correlation_id':'image-'+self.nonce+'-'+name,'payload_profile':'standard','deadline_ms':30000,'canonical_result':canonical,'artifact_versions':versions,'files':files}
  def collect(self,name,inputdir,spec,complete,verdict):
   save(inputdir/'spec.json',spec);resource,result=self.execute(name,[JAVA,'-jar',JAR,'runner-import','--collection-spec','/input/spec.json','--expected-spec-sha256',sha(inputdir/'spec.json'),'--source','/input/source','--out','/output/saved'],inputdir)

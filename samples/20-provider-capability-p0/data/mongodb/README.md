@@ -12,7 +12,7 @@ From the repository root, after packaging the runner, export the fixture databas
 
 ```sh
 : "${MONGODB_URI:?Export the MongoDB fixture URI before running this sample.}"
-java -Xmx512m -jar target/spec-driven-auto-regression-0.4.0.jar run \
+java -Xmx512m -jar target/spec-driven-auto-regression-0.4.1.jar run \
   --suite samples/20-provider-capability-p0/data/mongodb/suite_manifest.yaml \
   --profile external_mongodb
 ```

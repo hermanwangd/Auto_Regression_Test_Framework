@@ -7,7 +7,7 @@ import com.specdriven.regression.evidence.EvidenceHardeningService.EvidenceValid
 import com.specdriven.regression.evidence.EvidenceHardeningService.IndexedEvidence;
 import com.specdriven.regression.provider.ProviderDataYaml;
 import java.io.IOException;
-import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.StringJoiner;
 
 /** Writes a self-contained, script-free view of an already validated canonical result. */
 public final class HtmlReportWriter {
@@ -425,10 +426,13 @@ public final class HtmlReportWriter {
         String escaped = escape(label);
         try {
             Path file = confinedFile(resultPath, base, fileRef);
-            String relative = outputParent.toRealPath().relativize(file).toString().replace(file.getFileSystem().getSeparator(), "/");
-            if (relative.split("/", 2)[0].contains(":")) relative = "./" + relative;
-            String href = new URI(null, null, relative, null).toASCIIString();
-            return "<a href=\"" + escape(href) + "\">" + escaped + "</a>";
+            Path relative = outputParent.toRealPath().relativize(file);
+            StringJoiner href = new StringJoiner("/");
+            for (Path segment : relative) {
+                // Preserve the verified filename's Unicode spelling. A space in a URI path is %20.
+                href.add(URLEncoder.encode(segment.toString(), StandardCharsets.UTF_8).replace("+", "%20"));
+            }
+            return "<a href=\"" + escape(href.toString()) + "\">" + escaped + "</a>";
         } catch (Exception unavailable) {
             return "<code>" + escaped + "</code>";
         }

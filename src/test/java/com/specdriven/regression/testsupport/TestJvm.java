@@ -51,7 +51,7 @@ public final class TestJvm {
 
     public static Path packagedJar() throws IOException {
         Path root = Path.of("").toRealPath();
-        Path jar = root.resolve("target/spec-driven-auto-regression-0.4.0.jar");
+        Path jar = root.resolve("target/spec-driven-auto-regression-0.4.1.jar");
         if (!Files.isRegularFile(jar, LinkOption.NOFOLLOW_LINKS) || !jar.equals(jar.toRealPath()))
             throw new IOException("Expected the packaged framework JAR under this build's target directory");
         return jar;
