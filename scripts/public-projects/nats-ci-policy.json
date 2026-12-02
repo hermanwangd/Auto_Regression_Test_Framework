@@ -92,7 +92,7 @@
     "src/main/java/com/specdriven/regression/contract/ResultDocumentReader.java": "ce920ae467378054d15782d1945cffa900281d3bb9d0e1370f79372620998e09",
     "src/main/java/com/specdriven/regression/contract/v03/adapter/NatsV03Adapter.java": "9f10f70d3f42db7fc11499930ff42c385e8725de8ef7618735ee14f76e09b05b",
     "src/main/java/com/specdriven/regression/evidence/EvidenceHardeningService.java": "0d17f12c23f3e77db0c6e3007f5fc7d6cb4b5787fc3f28f0a0f710615b84c1aa",
-    "src/main/java/com/specdriven/regression/producttest/ProductTestHandoffService.java": "fff650d49d12cbb87ccb1a37ff6a8058775ee30f6ea272e2067a9973fb3cc552",
+    "src/main/java/com/specdriven/regression/producttest/ProductTestHandoffService.java": "3fd1f38ef22e90da00b898d204bba099b2cb301d26e241f77e19969877a31b02",
     "src/main/java/com/specdriven/regression/producttest/ReviewedNativeCapability.java": "6429093908a14d10865ad03b6d6738a15571a2afaee6eec08111ad78c6375ad8",
     "src/main/java/com/specdriven/regression/provider/nats/NatsProviderRuntime.java": "100feec59120a32e674d7154d921b99a4a132a81130bc0ffdb2743b36e335548",
     "src/main/java/com/specdriven/regression/provider/nats/ReviewedLoopbackNatsPolicy.java": "842135fa6c6cadf77c4bca6e425328a74d66b20e97e2890e7d879b9138497f5d",

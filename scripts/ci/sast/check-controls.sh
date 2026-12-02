@@ -14,6 +14,13 @@ rules:
     message: Synthetic scanner control
     severity: ERROR
     metadata:
+      security-severity: Medium
+  - id: control-critical-$family
+    languages: [python]
+    pattern: print("critical-marker")
+    message: Synthetic critical scanner control
+    severity: ERROR
+    metadata:
       security-severity: Critical
 YAML
 done
@@ -29,13 +36,13 @@ printf '\n%s\n' '# harmless change' >> existing.py
 git add existing.py
 git commit -qm unchanged-finding
 "$scan" "$base" "$tmp/rules"
-printf '%s\n' 'print("bounded-marker")' > new.py
+printf '%s\n' 'print("bounded-marker")' 'print("critical-marker")' > new.py
 git add new.py
 git commit -qm introduced-finding
 result=0
 "$scan" "$base" "$tmp/rules" > "$tmp/new.log" || result=$?
 [[ "$result" == 1 ]]
 for family in gitlab community; do
-  grep -F "$family.json: new Critical=1, High=0, other=0, diagnostics=0" "$tmp/new.log"
+  grep -F "$family.json: new Critical=1, High=0, Medium=1, other=0, diagnostics=0" "$tmp/new.log"
 done
 echo 'Existing finding passed; introduced finding blocked.'

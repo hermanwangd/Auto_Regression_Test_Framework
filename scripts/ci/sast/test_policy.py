@@ -16,8 +16,8 @@ class GatePolicyTest(unittest.TestCase):
     def test_threshold_and_metadata_precedence(self):
         for rating, scanner_level, expected in [
             ("Critical", "WARNING", 1), ("High", "INFO", 1), (7.0, "WARNING", 1),
-            ("6.9", "ERROR", 0), ("Info", "ERROR", 0), (None, "ERROR", 1),
-            (None, "WARNING", 0), (None, "CRITICAL", 1),
+            ("6.9", "ERROR", 1), (4.0, "INFO", 1), (3.9, "WARNING", 0), ("Info", "ERROR", 0), (None, "ERROR", 1),
+            (None, "WARNING", 1), (None, "MEDIUM", 1), (None, "LOW", 0), (None, "CRITICAL", 1),
         ]:
             with self.subTest(rating=rating, scanner_level=scanner_level):
                 meta = {} if rating is None else {"security-severity": rating}

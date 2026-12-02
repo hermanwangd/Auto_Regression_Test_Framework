@@ -1,6 +1,4 @@
 """Loopback fixture for the order stream sample. Handles only the frames used by that sample."""
-import base64
-import hashlib
 import json
 import struct
 import sys
@@ -8,6 +6,8 @@ import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from websockets.utils import accept_key
 
 MAX_BYTES = 8192
 PRIVATE_MARKER = "ws-fixture-frame-private-marker"
@@ -61,9 +61,10 @@ class OrderApplication(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         key = self.headers["Sec-WebSocket-Key"]
-        # RFC 6455 section 4.2.2 defines SHA-1 for this handshake response.
-        material = (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")
-        accept = base64.b64encode(hashlib.sha1(material, usedforsecurity=False).digest()).decode("ascii")
+        if not key:
+            self.send_error(400)
+            return
+        accept = accept_key(key)
         self.send_response(101)
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")

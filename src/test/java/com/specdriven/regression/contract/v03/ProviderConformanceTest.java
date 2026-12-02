@@ -7,9 +7,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.specdriven.regression.build.RunnerBuildVariant;
 import com.specdriven.regression.contract.ContractBaselineService;
 import com.specdriven.regression.contract.v03.ref.V03ReferenceResolver;
+import com.specdriven.regression.provider.LoopbackTcpTransport;
+import com.specdriven.regression.provider.LoopbackTestListener;
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.net.URI;
 import java.time.Instant;
 import java.nio.file.Files;
@@ -305,7 +305,7 @@ class ProviderConformanceTest {
         writeYaml(manifest, suiteDoc);
 
         int fixedPort;
-        try (var socket = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+        try (var socket = LoopbackTestListener.ipv4()) {
             fixedPort = socket.getLocalPort();
         }
         var envPath = root.resolve("env_profiles/local_v03.yaml");
@@ -389,9 +389,7 @@ class ProviderConformanceTest {
     }
 
     private static void probe(int port) throws IOException {
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress("127.0.0.1", port), 1000);
-        }
+        LoopbackTcpTransport.checkConnection("127.0.0.1", port, 1000);
     }
 
     private static String readFailure(Path result) {

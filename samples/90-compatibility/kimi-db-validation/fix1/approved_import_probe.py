@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import importlib.metadata as metadata
 import json
 from pathlib import Path
@@ -13,7 +12,7 @@ import traceback
 TESTWARE_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTWARE_ROOT))
 
-from approved_runtime import configure_source_only_imports, verify_importable_inventory
+from approved_runtime import approved_modules, configure_source_only_imports, verify_importable_inventory
 
 
 def main() -> int:
@@ -31,8 +30,8 @@ def main() -> int:
         sys.path.insert(0, str(runtime))
         result["sys_path"] = list(sys.path)
         if not result["failures"]:
-            for name in ["sqlite_utils", "click", "dateutil", "sqlite_fts4", "tabulate", "tzdata", "pytest"]:
-                module = importlib.import_module(name)
+            for module in approved_modules():
+                name = module.__name__
                 filename = getattr(module, "__file__", None)
                 result["modules"][name] = filename
                 try:

@@ -14,7 +14,10 @@ finish() {
 trap finish EXIT
 cd "$scratch"
 cp -R "$root/samples/20-provider-capability-p0/messaging/websocket" .
-python3 "$root/scripts/ci/websocket-order-fixture.py" server.port closes &
+python3 -m venv "$scratch/fixture-venv"
+"$scratch/fixture-venv/bin/python" -m pip install --disable-pip-version-check --no-deps --only-binary=:all: \
+  --require-hashes -r "$root/scripts/ci/websocket-fixture-requirements.txt"
+"$scratch/fixture-venv/bin/python" "$root/scripts/ci/websocket-order-fixture.py" server.port closes &
 pid=$!
 for attempt in {1..50}; do
   if [[ -s server.port ]]; then break; fi

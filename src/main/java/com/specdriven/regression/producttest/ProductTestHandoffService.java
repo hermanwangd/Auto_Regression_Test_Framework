@@ -318,7 +318,7 @@ public final class ProductTestHandoffService {
         },provenance);}catch(IOException invalid){throw fail("provenance_output_limit","reviewed v2 projection exceeds runtime metadata budget");}
     }
 
-    private static Selection select(Inputs inputs, String requested) {
+    static Selection select(Inputs inputs, String requested) {
         Map<String,Object> suite = yaml(inputs.read(inputs.manifestRef), "suite_manifest");
         equal("v0.3", text(suite.get("manifest_version"), "manifest_version"), "unsupported_manifest");
         if (suite.containsKey("provider_contract_resolution")) throw fail("provider_contract_resolution", "reviewed mode uses only explicit pinned contracts");
@@ -334,7 +334,7 @@ public final class ProductTestHandoffService {
         return new Selection(profile, ref, suite, env, policy);
     }
 
-    private static Closure validateClosure(Inputs inputs, Selection s, Map<String,FileEntry> files, Set<String> contractIds) {
+    static Closure validateClosure(Inputs inputs, Selection s, Map<String,FileEntry> files, Set<String> contractIds) {
         Map<String,String> needed = new LinkedHashMap<>();
         need(needed, inputs.manifestRef, "manifest"); need(needed, s.profileRef, "profile");
         Map<String,Object> targets = object(s.suite.get("targets"), "targets");
@@ -819,11 +819,11 @@ public final class ProductTestHandoffService {
     }
 
     /** All discovery, hashing and copying share these exact byte arrays. */
-    private static final class Inputs {
+    static final class Inputs {
         private final Path root;
         private final String manifestRef;
         private final Map<String,byte[]> bytes = new LinkedHashMap<>();
-        private Inputs(Path manifest) {
+        Inputs(Path manifest) {
             if (manifest == null) throw fail("suite_manifest", "manifest path is required");
             Path absolute = manifest.toAbsolutePath().normalize();
             root = absolute.getParent();
@@ -1046,12 +1046,12 @@ public final class ProductTestHandoffService {
     @SuppressWarnings("unchecked") private static Map<String,Object> immutableObject(Map<String,Object> value) { return (Map<String,Object>) freeze(value); }
     private static IllegalArgumentException fail(String code, String reason) { return new IllegalArgumentException("product_test_" + code + ": " + reason); }
     private static IllegalArgumentException fail(String code, String reason, Throwable cause) { return new IllegalArgumentException("product_test_" + code + ": " + reason, cause); }
-    private record Selection(String profile, String profileRef, Map<String,Object> suite, Map<String,Object> env, ProductTestPolicy policy) { }
-    private record FileEntry(String path, String role, byte[] bytes) { }
-    private record Closure(Set<String> tests, Map<String,Set<String>> oracleTests, ParserAssertions parserAssertions) { }
+    record Selection(String profile, String profileRef, Map<String,Object> suite, Map<String,Object> env, ProductTestPolicy policy) { }
+    record FileEntry(String path, String role, byte[] bytes) { }
+    record Closure(Set<String> tests, Map<String,Set<String>> oracleTests, ParserAssertions parserAssertions) { }
 
     /** Source facts only, collected with fixed limits while the original strict closure is validated. */
-    private static final class ParserAssertions {
+    static final class ParserAssertions {
         private final List<Map<String,Object>> rows=new ArrayList<>();
         private int bytes; private boolean omitted;
         void add(String path,String sha,String id,String sid,String operator,Map<String,Object> assertion,Map<String,Object> roots) {
@@ -1068,7 +1068,7 @@ public final class ProductTestHandoffService {
             catch(IOException impossible){throw new IllegalStateException(impossible);}
         }
     }
-    private static Map<String,Object> parserRelations(String manifest,Closure closure,Map<String,FileEntry> files,Map<String,Object> provenance) {
+    static Map<String,Object> parserRelations(String manifest,Closure closure,Map<String,FileEntry> files,Map<String,Object> provenance) {
         if(closure.parserAssertions.omitted)return null;
         Map<String,Object> section=new LinkedHashMap<>();section.put("schema_version","parser-expected-artifact-relations.v1");section.put("state","COMPLETE");
         section.put("manifest_path",manifest);section.put("manifest_sha256",digest(files.get(manifest).bytes));

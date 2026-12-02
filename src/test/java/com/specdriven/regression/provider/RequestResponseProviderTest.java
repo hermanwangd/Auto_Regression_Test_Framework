@@ -728,7 +728,7 @@ class RequestResponseProviderTest {
     }
 
     private int unusedLocalPort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0)) {
+        try (ServerSocket socket = LoopbackTestListener.ipv4()) {
             return socket.getLocalPort();
         }
     }

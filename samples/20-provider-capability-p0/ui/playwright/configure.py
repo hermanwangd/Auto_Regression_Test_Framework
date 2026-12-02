@@ -51,13 +51,14 @@ def main():
     }
     test = load(SOURCE / "test_cases/submit_order.yaml")
     test["execute"][0]["with"]["process.argv"][1:] = [
-        str(SOURCE / "order-flow.cjs"), str(library), str(browser),
-        args.url, args.expected_after_reload, str((args.out / "browser-artifacts").resolve()),
+        str((args.out / "order-flow.cjs").resolve()), str(library), str(browser),
+        args.url, args.expected_after_reload,
     ]
     args.out.mkdir(parents=True, exist_ok=False)
     (args.out / "env_profiles").mkdir()
     (args.out / "test_cases").mkdir()
     (args.out / "browser-artifacts").mkdir(mode=0o700)
+    shutil.copyfile(SOURCE / "order-flow.cjs", args.out / "order-flow.cjs")
     shutil.copyfile(SOURCE / "suite_manifest.yaml", args.out / "suite_manifest.yaml")
     write(args.out / "env_profiles/local_browser.yaml", profile)
     write(args.out / "test_cases/submit_order.yaml", test)

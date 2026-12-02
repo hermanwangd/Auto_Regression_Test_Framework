@@ -472,7 +472,7 @@ class DefaultMessagingTransportTest {
     @Test
     void observesNatsMessagesOverCoreProtocol() throws Exception {
         String payload = "{\"eventId\":\"EVT-NATS-001\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsObservation(server, payload));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -502,7 +502,7 @@ class DefaultMessagingTransportTest {
     void observesNatsMessageAfterSkippingUnmatchedCorrelationMessage() throws Exception {
         String unmatched = "{\"eventId\":\"OTHER\"}";
         String matched = "{\"eventId\":\"EVT-NATS-MATCH\",\"paymentId\":\"PAY-NATS-MATCH\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsMessages(server, List.of(unmatched, matched)));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -533,7 +533,7 @@ class DefaultMessagingTransportTest {
     void requestsNatsReplyOverCoreProtocol() throws Exception {
         String requestPayload = "{\"paymentId\":\"PAY-REQ-001\"}";
         String replyPayload = "{\"approved\":true,\"paymentId\":\"PAY-REQ-001\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsRequestReply(server, requestPayload, replyPayload));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -564,7 +564,7 @@ class DefaultMessagingTransportTest {
     void requestsNatsReplyWithConfiguredReplySubject() throws Exception {
         String requestPayload = "{\"paymentId\":\"PAY-REQ-002\"}";
         String replyPayload = "{\"approved\":false,\"paymentId\":\"PAY-REQ-002\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsRequestReplyWithConfiguredSubject(
                             server,
@@ -598,7 +598,7 @@ class DefaultMessagingTransportTest {
     @Test
     void reportsNatsRequestReplyProtocolError() throws Exception {
         String requestPayload = "{\"paymentId\":\"PAY-REQ-ERR\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsRequestReplyError(server, requestPayload, "-ERR no responders"));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -626,7 +626,7 @@ class DefaultMessagingTransportTest {
     @Test
     void reportsNatsRequestReplyTimeoutWhenNoReplyArrives() throws Exception {
         String requestPayload = "{\"paymentId\":\"PAY-REQ-TIMEOUT\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsRequestReplyNoResponse(server, requestPayload));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -654,7 +654,7 @@ class DefaultMessagingTransportTest {
     @Test
     void publishesNatsMessageOverCoreProtocolWithHostPortConnectionRef() throws Exception {
         String payload = "{\"eventId\":\"EVT-NATS-PUBLISH-001\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsPublish(server, payload, false));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -683,7 +683,7 @@ class DefaultMessagingTransportTest {
     @Test
     void publishesNatsMessageWhenServerSendsInterimStatusBeforePong() throws Exception {
         String payload = "{\"eventId\":\"EVT-NATS-PUBLISH-STATUS\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsPublishWithInterimStatus(server, payload));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -713,7 +713,7 @@ class DefaultMessagingTransportTest {
     @Test
     void reportsNatsPublishProtocolError() throws Exception {
         String payload = "{\"eventId\":\"EVT-NATS-PUBLISH-ERR\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsPublish(server, payload, true));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -851,7 +851,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void reportsNatsObserveTimeoutWhenExpectedCountIsNotReached() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsNoMessages(server));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -877,7 +877,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void reportsNatsObserveProtocolError() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsSubscribeError(server, "-ERR observe denied"));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -904,7 +904,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void reportsNatsObserveTimeoutWhenConnectionClosesAfterSubscribe() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsCloseAfterSubscribe(server));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -930,7 +930,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void reportsNatsInfoHandshakeFailure() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsWithoutInfo(server));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -1308,7 +1308,7 @@ class DefaultMessagingTransportTest {
     @Test
     void cleansNatsMessagesOverCoreProtocol() throws Exception {
         String payload = "{\"eventId\":\"EVT-NATS-CLEANUP-001\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsObservation(server, payload));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -1338,7 +1338,7 @@ class DefaultMessagingTransportTest {
     void cleansNatsMessageAfterSkippingUnmatchedCorrelationMessage() throws Exception {
         String unmatched = "{\"eventId\":\"OTHER\"}";
         String matched = "{\"eventId\":\"EVT-NATS-CLEANUP-MATCH\",\"paymentId\":\"PAY-NATS-CLEANUP\"}";
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsMessages(server, List.of(unmatched, matched)));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -1367,7 +1367,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void reportsNatsCleanupProtocolError() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(
                     () -> serveNatsSubscribeError(server, "-ERR cleanup denied"));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
@@ -1394,7 +1394,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void cleansNatsZeroMessagesWhenConnectionClosesAfterSubscribe() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsCloseAfterSubscribe(server));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
@@ -1422,7 +1422,7 @@ class DefaultMessagingTransportTest {
 
     @Test
     void cleansNatsZeroMessagesWhenNoMessageArrivesBeforeTimeout() throws Exception {
-        try (ServerSocket server = new ServerSocket(0)) {
+        try (ServerSocket server = LoopbackTestListener.ipv4()) {
             CompletableFuture<Void> served = CompletableFuture.runAsync(() -> serveNatsNoMessages(server));
             DefaultMessagingTransport transport = new DefaultMessagingTransport();
 
