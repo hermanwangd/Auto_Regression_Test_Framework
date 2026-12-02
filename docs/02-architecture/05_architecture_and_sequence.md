@@ -1,6 +1,6 @@
 # 05. Architecture Design
 
-**Current architecture — Framework 0.4.0, suite-mode DSL v0.3.** The Spring Boot 4.0.10 / Java 17 executable runs a checked-in suite against a selected environment profile. Its entry point constructs the CLI directly. The CLI parses arguments and renders results. The test author supplies the cases and expected outcomes. The framework validates the inputs, executes the requested tests and writes the verdict and evidence. [Build](../../pom.xml) · [RegressionApplication](../../src/main/java/com/specdriven/regression/RegressionApplication.java) · [CLI](../../src/main/java/com/specdriven/regression/cli/RegressionCommand.java)
+**Current architecture — Framework 0.4.1, suite-mode DSL v0.3.** The Spring Boot 4.0.10 / Java 17 executable runs a checked-in suite against a selected environment profile. Its entry point constructs the CLI directly. The CLI parses arguments and renders results. The test author supplies the cases and expected outcomes. The framework validates the inputs, executes the requested tests and writes the verdict and evidence. [Build](../../pom.xml) · [RegressionApplication](../../src/main/java/com/specdriven/regression/RegressionApplication.java) · [CLI](../../src/main/java/com/specdriven/regression/cli/RegressionCommand.java)
 
 ## gTAA mapping
 

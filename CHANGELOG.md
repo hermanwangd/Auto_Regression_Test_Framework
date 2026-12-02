@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- HTML report evidence links preserve the original Unicode filename. On filesystems that distinguish composed and decomposed spellings, each link opens the file selected by the report.
+
 ## 0.4.0
 
 - Run suite-mode DSL v0.3 with selected cases and suite groups. Authoring commands and the JSON CLI report validation findings, dry-run steps, failure codes and evidence paths.

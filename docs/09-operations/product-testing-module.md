@@ -1,6 +1,6 @@
 # Swarm product-testing module
 
-This slice supplies a replaceable Swarm product-testing module and a reviewed-input path into the **existing** Auto Regression Test Framework 0.4.0. It is an offline, local verification capability. It does not install itself into the dirty Swarm checkout or claim a live Cognee/SIT deployment.
+This slice supplies a replaceable Swarm product-testing module and a reviewed-input path into the **existing** Auto Regression Test Framework 0.4.1. It is an offline, local verification capability. It does not install itself into the dirty Swarm checkout or claim a live Cognee/SIT deployment.
 
 ```mermaid
 flowchart LR
@@ -85,7 +85,7 @@ Application setup, isolated fixture writes, lifecycle and exact-ID cleanup belon
 The handoff binds the exact suite/profile, workspace/project scope, repository revisions, reviewed test/oracle mapping, framework baseline and raw bytes of all supported executable inputs and provider contracts. `prepare-product-test-handoff` hashes already supplied review facts and writes a candidate handoff plus `.sha256`; it reports **prepared, not approved**. A trusted caller supplies the approved digest independently when running. The Swarm module takes that approval pin from protected invocation configuration, compares it with the request and pinned handoff, and passes the configuration value to the framework; an editable request cannot self-approve a changed handoff. The digest is an integrity anchor, not authentication, approval or a guarantee that the oracle is correct.
 
 ```sh
-java -jar target/spec-driven-auto-regression-0.4.0.jar \
+java -jar target/spec-driven-auto-regression-0.4.1.jar \
   prepare-product-test-handoff \
   --suite samples/41-product-testing/reviewed_local/suite_manifest.yaml \
   --profile local_v03 \
@@ -93,7 +93,7 @@ java -jar target/spec-driven-auto-regression-0.4.0.jar \
   --out samples/41-product-testing/reviewed_local/handoff/reviewed-tests.json
 
 REGRESS_REVIEWED_HANDOFF_SHA256='<independently approved raw-byte digest>' \
-java -jar target/spec-driven-auto-regression-0.4.0.jar run \
+java -jar target/spec-driven-auto-regression-0.4.1.jar run \
   --suite samples/41-product-testing/reviewed_local/suite_manifest.yaml \
   --profile local_v03
 ```

@@ -10,9 +10,9 @@ Build with Java 17 and bounded memory:
 
 ```sh
 MAVEN_OPTS='-Xmx1024m -XX:MaxMetaspaceSize=384m' ./mvnw -o -DskipTests package
-java -Xmx1024m -jar target/spec-driven-auto-regression-0.4.0.jar run \
+java -Xmx1024m -jar target/spec-driven-auto-regression-0.4.1.jar run \
   --suite samples/40-sit-readiness/local_fixture/suite_manifest.yaml --profile local_v03
-java -Xmx1024m -jar target/spec-driven-auto-regression-0.4.0.jar run \
+java -Xmx1024m -jar target/spec-driven-auto-regression-0.4.1.jar run \
   --suite samples/40-sit-readiness/local_fixture/suite_manifest.yaml --profile missing_data
 ```
 
@@ -84,7 +84,7 @@ p = Path('target/sit-example/suite/env_profiles/local_v03.yaml')
 p.write_text(p.read_text().replace('adapter: fixture', 'adapter: example-local'))
 PY
 java -Xmx1024m -Dloader.path=target/sit-example/plugins/ \
-  -cp target/spec-driven-auto-regression-0.4.0.jar \
+  -cp target/spec-driven-auto-regression-0.4.1.jar \
   org.springframework.boot.loader.launch.PropertiesLauncher run \
   --suite target/sit-example/suite/suite_manifest.yaml --profile local_v03
 ```

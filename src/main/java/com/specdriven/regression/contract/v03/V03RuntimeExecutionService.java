@@ -65,7 +65,7 @@ import org.yaml.snakeyaml.DumperOptions;
 
 public class V03RuntimeExecutionService {
 
-    private static final String FRAMEWORK_VERSION = "0.4.0";
+    private static final String FRAMEWORK_VERSION = "0.4.1";
 
     private final ContractBaselineService contractBaselineService;
     private final V03ProviderRuntimeRegistry runtimeRegistry;
