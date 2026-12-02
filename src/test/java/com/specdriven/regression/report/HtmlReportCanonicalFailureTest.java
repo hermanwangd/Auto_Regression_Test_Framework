@@ -5,17 +5,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.specdriven.regression.application.AuthoringTemplates;
+import com.specdriven.regression.application.SuiteReporting;
 import com.specdriven.regression.cli.RegressionCommand;
 import com.specdriven.regression.discovery.ReleasePackageService;
 import com.specdriven.regression.productrepo.ProductRepoService;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -55,9 +60,42 @@ class HtmlReportCanonicalFailureTest {
         Path output = temp.resolve("index.html");
         command(0, "report", "--result", LEGACY_RESULT.toString(), "--format", "html", "--out", output.toString());
         Path evidence = LEGACY_RESULT.getParent().resolve("evidence/assertion_diff.json").toRealPath();
-        String relative = output.getParent().relativize(evidence).toString().replace('\\', '/');
-        String href = new URI(null, null, relative, null).toASCIIString();
-        assertThat(Files.readString(output)).contains("href=\"" + href + "\">assertion-diff-001</a>");
+        URI link = evidenceLink(output, "assertion-diff-001");
+        assertThat(link.isAbsolute()).isFalse();
+        assertThat(Files.isSameFile(Path.of(output.toUri().resolve(link)), evidence)).isTrue();
+    }
+
+    @Test
+    void unicodeLinkOpensTheExactEvidenceFileEvenWhenBothNormalizationsExist() throws Exception {
+        // ZIP keeps the two file names distinct on Linux, macOS and Windows.
+        try (var fs = FileSystems.newFileSystem(temp.resolve("evidence.zip"), Map.of("create", "true"))) {
+            Path root = fs.getPath("/run");
+            Path folder = Files.createDirectories(root.resolve("資料"));
+            String name = "cafe\u0301 +#%26.txt";
+            Files.writeString(folder.resolve(name), "original evidence");
+            Files.writeString(folder.resolve("caf\u00e9 +#%26.txt"), "different evidence");
+            Path result = Files.createFile(root.resolve("result.json"));
+            Path report = Files.createDirectory(root.resolve("reports")).resolve("index.html");
+            var observation = new SuiteReporting.Report(null, null, null, List.of(), Map.of(), null,
+                    Map.of("evidence_refs", List.of("資料/" + name)));
+
+            HtmlReportWriter.write(result, observation, report);
+
+            URI link = evidenceLink(report, "資料/" + name);
+            assertThat(link.getScheme()).isNull();
+            assertThat(link.getRawAuthority()).isNull();
+            assertThat(link.getRawQuery()).isNull();
+            assertThat(link.getRawFragment()).isNull();
+            assertThat(Files.readString(report.getParent().resolve(link.getPath()))).isEqualTo("original evidence");
+            assertThat(link.getRawPath()).matches("[\\p{ASCII}]+").contains("%20", "%23", "%2526");
+        }
+    }
+
+    private static URI evidenceLink(Path report, String label) throws IOException {
+        var anchor = Pattern.compile("<a href=\"([^\"]+)\">" + Pattern.quote(label) + "</a>")
+                .matcher(Files.readString(report));
+        assertThat(anchor.find()).as("link for %s", label).isTrue();
+        return URI.create(anchor.group(1));
     }
 
     @Test
