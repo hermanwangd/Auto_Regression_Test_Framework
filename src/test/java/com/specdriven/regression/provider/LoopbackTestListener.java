@@ -7,8 +7,12 @@ import java.net.StandardProtocolFamily;
 import java.nio.channels.ServerSocketChannel;
 
 /** A single-family, loopback-only fixture with a bounded accept. */
-final class LoopbackTestListener {
+public final class LoopbackTestListener {
     private LoopbackTestListener() { }
+
+    public static ServerSocket ipv4() throws IOException {
+        return open(false);
+    }
 
     static ServerSocket open(boolean ipv6) throws IOException {
         var channel = ServerSocketChannel.open(ipv6 ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET);

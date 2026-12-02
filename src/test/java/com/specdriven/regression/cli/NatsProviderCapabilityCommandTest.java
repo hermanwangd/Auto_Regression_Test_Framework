@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.specdriven.regression.discovery.ReleasePackageService;
 import com.specdriven.regression.productrepo.ProductRepoService;
+import com.specdriven.regression.provider.LoopbackTestListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -525,7 +526,7 @@ class NatsProviderCapabilityCommandTest {
         private final Thread thread;
 
         NonNatsTcpServer() throws IOException {
-            this.serverSocket = new ServerSocket(0);
+            this.serverSocket = LoopbackTestListener.ipv4();
             this.thread = new Thread(this::serve, "non-nats-tcp-server");
             this.thread.setDaemon(true);
             this.thread.start();
@@ -555,7 +556,7 @@ class NatsProviderCapabilityCommandTest {
         private final Thread thread;
 
         ProtocolOnlyNatsServer() throws IOException {
-            this.serverSocket = new ServerSocket(0);
+            this.serverSocket = LoopbackTestListener.ipv4();
             this.thread = new Thread(this::serve, "protocol-only-nats-server");
             this.thread.setDaemon(true);
             this.thread.start();
@@ -613,7 +614,7 @@ class NatsProviderCapabilityCommandTest {
         private final Thread thread;
 
         FakeNatsServer() throws IOException {
-            this.serverSocket = new ServerSocket(0);
+            this.serverSocket = LoopbackTestListener.ipv4();
             this.thread = new Thread(this::serve, "fake-nats-server");
             this.thread.setDaemon(true);
             this.thread.start();

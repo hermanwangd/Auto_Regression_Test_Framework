@@ -7,10 +7,10 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.specdriven.regression.discovery.ReleasePackageService;
 import com.specdriven.regression.productrepo.ProductRepoService;
+import com.specdriven.regression.provider.LoopbackTestListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -396,7 +396,7 @@ class WireMockProviderCapabilityCommandTest {
     @Test
     void wireMockUnavailableMapsToTechnicalFailureClassification() throws Exception {
         Path suite = mutableWireMock();
-        try (ServerSocket occupied = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+        try (ServerSocket occupied = LoopbackTestListener.ipv4()) {
             Path binding = suite.getParent().resolve("env_profiles/local_wiremock.yaml");
             Files.writeString(binding, read(binding)
                     .replace("""

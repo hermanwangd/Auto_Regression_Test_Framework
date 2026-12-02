@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import importlib.metadata as metadata
 import json
 import os
@@ -15,7 +14,7 @@ import traceback
 TESTWARE_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTWARE_ROOT))
 
-from approved_runtime import configure_source_only_imports, verify_importable_inventory
+from approved_runtime import approved_modules, configure_source_only_imports, verify_importable_inventory
 
 
 def write_json(path: Path, value) -> None:
@@ -90,8 +89,8 @@ def main() -> int:
         result["failures"].extend(result["approved_importable_inventory"]["failures"])
         if result["failures"]:
             raise RuntimeError("approved runtime source-only preflight rejected")
-        for name in ["pytest", "sqlite_utils", "click", "dateutil", "sqlite_fts4", "tabulate", "tzdata"]:
-            module = importlib.import_module(name)
+        for module in approved_modules():
+            name = module.__name__
             filename = getattr(module, "__file__", None)
             result["module_origins"][name] = filename
             try:
@@ -142,7 +141,9 @@ def main() -> int:
                         if module_name == "__main__":
                             module = plugin if hasattr(plugin, "__file__") else None
                         else:
-                            module = importlib.import_module(module_name)
+                            module = sys.modules.get(module_name)
+                            if module is None:
+                                result["failures"].append(f"plugin module not loaded: {name}: {module_name}")
                         origin = getattr(module, "__file__", None)
                         plugins.append({"name": name, "blocked": False, "plugin": repr(plugin), "module": module_name, "origin": origin})
                         if origin and not path_allowed(origin):

@@ -11,8 +11,8 @@ def report(errors=(), findings=(), scanned=("existing.java",)):
 
 
 class FullScanTest(unittest.TestCase):
-    def test_existing_high_and_critical_block_and_report_locations(self):
-        for rating in ("High", "Critical"):
+    def test_medium_high_and_critical_block_and_report_locations(self):
+        for rating in ("Medium", "High", "Critical"):
             finding = {"extra": {"metadata": {"security-severity": rating}}, "check_id": "marker",
                        "path": "existing.java", "start": {"line": 2}}
             result = evaluate(report(findings=[finding]), rendered=False)

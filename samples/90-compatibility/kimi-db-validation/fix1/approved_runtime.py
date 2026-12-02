@@ -136,3 +136,16 @@ def remove_runtime_bytecode(runtime: Path) -> dict:
         if path.is_dir() and not any(path.iterdir()):
             path.rmdir()
     return {"runtime": str(runtime), "removed_count": len(removed), "removed": removed}
+
+
+def approved_modules():
+    """Load the fixed inventory after the caller has verified the runtime."""
+    import click
+    import dateutil
+    import pytest
+    import sqlite_fts4
+    import sqlite_utils
+    import tabulate
+    import tzdata
+
+    return (click, dateutil, pytest, sqlite_fts4, sqlite_utils, tabulate, tzdata)

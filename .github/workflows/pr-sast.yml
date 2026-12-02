@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   sast:
+    # Keep the existing status context required by the main branch ruleset.
     name: ${{ github.event_name == 'pull_request' && 'SAST / new High or Critical' || 'SAST / full repository' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -40,7 +41,7 @@ jobs:
           fetch_rules sast-community https://github.com/semgrep/semgrep-rules.git a5ad1714f00c9f7fde980cab0ea1d6dc6d414fd2
           python3 scripts/ci/sast/policy.py prepare "$RUNNER_TEMP/sast-gitlab" "$RUNNER_TEMP/sast-community" "$RUNNER_TEMP/sast-rules"
 
-      - name: Check policy controls and scan PR changes
+      - name: Block new Medium, High and Critical findings
         if: github.event_name == 'pull_request'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}

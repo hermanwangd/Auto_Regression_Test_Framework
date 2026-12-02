@@ -65,27 +65,21 @@ class ProductTestHandoffV2PreparationTest {
     /** Direct actual closure/export unit boundary, not proof of whole v2 producer admission. */
     private Map<String,Object> parserMetadata(Path suite,ProductTestHandoffService.Snapshot snapshot)throws Exception {return parserMetadata(suite,snapshot,2,false);}
     private Map<String,Object> parserMetadata(Path suite,ProductTestHandoffService.Snapshot snapshot,int count,boolean longIds)throws Exception {
-        Class<?> service=ProductTestHandoffService.class;
-        Class<?> inputs=Class.forName(service.getName()+"$Inputs"),selection=Class.forName(service.getName()+"$Selection"),entry=Class.forName(service.getName()+"$FileEntry");
-        var constructor=inputs.getDeclaredConstructor(Path.class);constructor.setAccessible(true);Object in=constructor.newInstance(suite.resolve("suite_manifest.yaml"));
-        var select=service.getDeclaredMethod("select",inputs,String.class);select.setAccessible(true);Object selected=select.invoke(null,in,"local_native");
-        var create=entry.getDeclaredConstructor(String.class,String.class,byte[].class);create.setAccessible(true);Map<String,Object> files=new LinkedHashMap<>();
+        var in = new ProductTestHandoffService.Inputs(suite.resolve("suite_manifest.yaml"));
+        var selected = ProductTestHandoffService.select(in, "local_native");
+        Map<String, ProductTestHandoffService.FileEntry> files = new LinkedHashMap<>();
         var provenance=json.valueToTree(snapshot.provenance());List<Map<String,Object>> bound=new ArrayList<>();String repo="fixture:product",a="a".repeat(40);
         for(var file:provenance.path("reviewed_files")) {
             String path=file.path("path").asText(),role=file.path("role").asText(),id=role.equals("test")?"TC-HTTP":role.toUpperCase(Locale.ROOT);
-            files.put(path,create.newInstance(path,role,Files.readAllBytes(suite.resolve(path))));
+            files.put(path,new ProductTestHandoffService.FileEntry(path,role,Files.readAllBytes(suite.resolve(path))));
             bound.add(Map.of("reviewed_path",path,"role",role.equals("test")?"case":role,"sha256",hash(suite.resolve(path)),"artifact_id",repo+"@"+a+":tests/sit/"+path+"#"+id));
         }
-        var closure=service.getDeclaredMethod("validateClosure",inputs,selection,Map.class,Set.class);closure.setAccessible(true);Object validated=closure.invoke(null,in,selected,files,Set.of("rest_client.v0.3"));
+        var validated = ProductTestHandoffService.validateClosure(in, selected, files, Set.of("rest_client.v0.3"));
         if(count>2) {
-            var accessor=validated.getClass().getDeclaredMethod("parserAssertions");accessor.setAccessible(true);Object collector=accessor.invoke(validated);
-            var add=collector.getClass().getDeclaredMethod("add",String.class,String.class,String.class,String.class,String.class,Map.class,Map.class);add.setAccessible(true);
-            for(int i=2;i<count;i++)add.invoke(collector,"test_cases/items.yaml",hash(suite.resolve("test_cases/items.yaml")),"TC-HTTP","extra_"+i+(longIds?"x".repeat(900):""),"equals",Map.of("expected",200),Map.of("expected","expected/"));
+            var collector = validated.parserAssertions();
+            for(int i=2;i<count;i++)collector.add("test_cases/items.yaml",hash(suite.resolve("test_cases/items.yaml")),"TC-HTTP","extra_"+i+(longIds?"x".repeat(900):""),"equals",Map.of("expected",200),Map.of("expected","expected/"));
         }
-        java.lang.reflect.Method export;
-        try { export=service.getDeclaredMethod("parserRelations",String.class,validated.getClass(),Map.class,Map.class); }
-        catch(NoSuchMethodException absent) {return Map.of();} // Baseline has no exported relationship.
-        export.setAccessible(true);return (Map<String,Object>)export.invoke(null,"suite_manifest.yaml",validated,files,Map.of("executed_source_bindings",bound));
+        return ProductTestHandoffService.parserRelations("suite_manifest.yaml", validated, files, Map.of("executed_source_bindings", bound));
     }
 
     /** PUBLIC_SYNTHETIC current contract input: real prepare/import/closure, no provider, agent or live PK. */

@@ -65,6 +65,9 @@ def severity(finding):
     return value
 
 
+BLOCKING_LEVELS = {"MEDIUM", "HIGH", "CRITICAL"}
+
+
 def gate(paths):
     failed = False
     for path in paths:
@@ -76,17 +79,18 @@ def gate(paths):
         diagnostics = Counter(str(error["type"][0] if isinstance(error["type"], list) else error["type"])
                               for error in errors)
         print(f"{path.name}: new Critical={counts['CRITICAL']}, High={counts['HIGH']}, "
-              f"other={len(findings)-counts['CRITICAL']-counts['HIGH']}, diagnostics={len(errors)}")
+              f"Medium={counts['MEDIUM']}, other={sum(n for k, n in counts.items() if k not in BLOCKING_LEVELS)}, "
+              f"diagnostics={len(errors)}")
         for finding in findings:
             level = severity(finding)
-            if level in {"HIGH", "CRITICAL"}:
+            if level in BLOCKING_LEVELS:
                 # Print location and rule only. Source excerpts may contain sensitive data.
                 location = {"severity": level, "rule": finding.get("check_id"), "path": finding.get("path"),
                             "line": finding.get("start", {}).get("line")}
                 print("Blocking finding", json.dumps(location, ensure_ascii=True))
         if diagnostics:
             print("Incomplete scan:", dict(diagnostics), file=sys.stderr)
-        failed |= bool(diagnostics or counts["CRITICAL"] or counts["HIGH"])
+        failed |= bool(diagnostics or BLOCKING_LEVELS.intersection(counts))
     return int(failed)
 
 

@@ -277,9 +277,13 @@ def markdown(data):
     sast = data["sast"]
     if sast:
         lines += [f"{sast['submitted_regular_files']} submitted files. {len(sast['unanalyzed_files'])} unanalyzed files.", "",
-                  "| SAST rule set and input | High | Critical | Diagnostics |", "| --- | ---: | ---: | ---: |"]
+                  "| SAST rule set and input | Medium | High | Critical | Diagnostics |", "| --- | ---: | ---: | ---: | ---: |"]
         for name, scan in sast["scans"].items():
-            lines.append(f"| {name} | {scan['high']} | {scan['critical']} | {len(scan['diagnostics'])} |")
+            if "error" in scan:
+                lines.append(f"| {name} | unavailable | unavailable | unavailable | scan failed |")
+                continue
+            medium = scan["medium"] if "medium" in scan else scan["by_severity"].get("MEDIUM", 0)
+            lines.append(f"| {name} | {medium} | {scan['high']} | {scan['critical']} | {len(scan['diagnostics'])} |")
     if data["dependency_scan"]:
         dep = data["dependency_scan"]
         lines += ["", f"Dependency-Check scanned {dep['dependencies']} dependencies, reported {dep['findings']} findings and recorded {dep['suppressed_findings']} suppressed findings."]

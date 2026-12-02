@@ -30,6 +30,18 @@ class QualitySummaryTest(unittest.TestCase):
         self.assertIn("Company SIT", report["unverified"])
         self.assertIn("Product verdicts unavailable", quality.markdown(report))
 
+    def test_sast_table_keeps_medium_counts_and_missing_scans_distinct(self):
+        report = self.summary()
+        report["sast"] = {"submitted_regular_files": 1, "unanalyzed_files": [], "scans": {
+            "current": {"medium": 2, "high": 1, "critical": 0, "diagnostics": []},
+            "previous": {"by_severity": {"MEDIUM": 3}, "high": 0, "critical": 0, "diagnostics": []},
+            "missing": {"passed": False, "error": "missing report"},
+        }}
+        rendered = quality.markdown(report)
+        self.assertIn("| current | 2 | 1 | 0 | 0 |", rendered)
+        self.assertIn("| previous | 3 | 0 | 0 | 0 |", rendered)
+        self.assertIn("| missing | unavailable | unavailable | unavailable | scan failed |", rendered)
+
     def test_other_sha_is_refused_even_if_all_producers_are_green(self):
         (self.root / "ci.json").write_text(json.dumps({"headSha": "b" * 40, "headBranch": "main",
             "event": "push", "status": "completed", "conclusion": "success"}))

@@ -2,6 +2,7 @@ package com.specdriven.regression.provider.nats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import com.specdriven.regression.provider.runtime.*;
+import com.specdriven.regression.provider.LoopbackTestListener;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +51,7 @@ class NatsNativeProtocolTest {
 
     @Test void absentListenerIsAConnectionFailure() throws Exception {
         int port;
-        try (ServerSocket unused = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) { port = unused.getLocalPort(); }
+        try (ServerSocket unused = LoopbackTestListener.ipv4()) { port = unused.getLocalPort(); }
         var result = publish(port, "PT0.1S");
         assertThat(result.passed()).isFalse();
         assertThat(result.failure().code()).isEqualTo("NATS_CONNECTION_FAILED");
@@ -120,7 +121,7 @@ class NatsNativeProtocolTest {
         final ExecutorService executor = Executors.newSingleThreadExecutor(task -> { var t = new Thread(task, "nats-test-peer"); t.setDaemon(true); return t; });
         final Future<?> task;
         Peer(String behavior) throws Exception {
-            server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+            server = LoopbackTestListener.ipv4();
             task = executor.submit(() -> {
                 try (Socket socket = server.accept()) {
                     socket.setSoTimeout(2000);

@@ -1,5 +1,5 @@
 // Run one real Chromium interaction in the CLI provider's private working directory.
-const [library, browserExecutable, url, expected, artifacts] = process.argv.slice(2);
+const [library, browserExecutable, url, expected] = process.argv.slice(2);
 const { chromium } = require(library);
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -33,8 +33,10 @@ async function submitOrder(home) {
       await context.tracing.stop();
       process.stdout.write(confirmation + ' after reload\n');
     } catch (error) {
-      const traceDir = path.join(artifacts, path.basename(process.cwd()));
-      await fs.mkdir(traceDir, { mode: 0o700 });
+      const workId = path.basename(process.cwd());
+      assert.match(workId, /^cli-work-[A-Za-z0-9_-]{1,64}$/);
+      const traceRoot = path.join(__dirname, 'browser-artifacts');
+      const traceDir = await fs.mkdtemp(path.join(traceRoot, workId + '-'));
       await context.tracing.stop({ path: path.join(traceDir, 'failure-trace.zip') });
       throw error;
     }

@@ -5,7 +5,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from policy import severity
+from policy import BLOCKING_LEVELS, severity
 
 
 JOB_TEMPLATE = "packaging/portable-runner/deployment/helm/framework-runner/templates/job.yaml"
@@ -24,7 +24,7 @@ def evaluate(report, rendered):
     for finding in findings:
         level = severity(finding)
         counts[level] += 1
-        if level in {"HIGH", "CRITICAL"}:
+        if level in BLOCKING_LEVELS:
             blocking.append({"severity": level, "rule": finding["check_id"],
                              "file": finding["path"], "line": finding["start"]["line"]})
     diagnostics = []
@@ -35,7 +35,7 @@ def evaluate(report, rendered):
         diagnostics.append({"type": kind, "file": path, "covered_by_render": covered_by_render})
     passed = not blocking and all(item["covered_by_render"] for item in diagnostics)
     return {"passed": passed, "analyzed": len(set(scanned)), "high": counts["HIGH"],
-            "critical": counts["CRITICAL"], "by_severity": dict(counts),
+            "critical": counts["CRITICAL"], "medium": counts["MEDIUM"], "by_severity": dict(counts),
             "blocking": blocking, "diagnostics": diagnostics}
 
 
@@ -52,7 +52,7 @@ def full_gate(reports, output, commit):
                 if scope == "repository":
                     analyzed.update(report["paths"]["scanned"])
                 print(f"{label}: analyzed={result['analyzed']} High={result['high']} "
-                      f"Critical={result['critical']} passed={result['passed']}", flush=True)
+                      f"Critical={result['critical']} Medium={result['medium']} passed={result['passed']}", flush=True)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 result = {"passed": False, "error": str(exc)}
                 print(f"{label}: {exc}", file=sys.stderr)

@@ -56,16 +56,21 @@ run_case() {
   local trace
   local cwd
   cwd=$(jq -er '.cwd' "$evidence")
-  trace="$work/$name/browser-artifacts/$(basename "$cwd")/failure-trace.zip"
+  local traces
+  shopt -s nullglob
+  traces=("$work/$name/browser-artifacts/$(basename "$cwd")"-*/failure-trace.zip)
+  shopt -u nullglob
   if [[ $name == positive ]]; then
     jq -e '.status == "passed" and any(.step_results[]; .id == "submit_order" and
       .outputs.exit_code == 0 and .outputs.stdout == "Order UI-1042 confirmed after reload\n")' "$result" >/dev/null
-    [[ ! -e "$trace" ]]
+    [[ ${#traces[@]} == 0 ]]
     python3 "$root/scripts/ci/provider-conformance.py" cli_process.v0.3 "$result"
   else
     jq -e '.status == "failed" and .failure.code == "ASSERTION_FAILED" and
       any(.step_results[]; .id == "submit_order" and .status == "passed" and .outputs.exit_code == 1 and
         .outputs.stderr == "Browser assertion failed: confirmation after reload\n")' "$result" >/dev/null
+    [[ ${#traces[@]} == 1 ]]
+    trace=${traces[0]}
     python3 - "$trace" <<'PY'
 import json
 import sys

@@ -1,11 +1,10 @@
 package com.specdriven.regression.provider.grpc;
 
+import com.specdriven.regression.provider.LoopbackTestListener;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +44,10 @@ public final class A01CatalogOwner {
             &&Files.isRegularFile(binary,java.nio.file.LinkOption.NOFOLLOW_LINKS)&&Files.isExecutable(binary),"binary containment/type");
         require(ReviewedA01CatalogPolicy.fileHash(binary,128*1024*1024).equals(runtime.path("binary_sha256").asText()),"binary pin");
         require(ReviewedA01CatalogPolicy.DATA_SHA.equals(ReviewedA01CatalogPolicy.hash(ReviewedA01CatalogPolicy.read(root,"products.json",16384))),"data pin");
-        int port;try(ServerSocket reservation=new ServerSocket()) {reservation.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),0));port=reservation.getLocalPort();}
+        int port;
+        try (ServerSocket reservation = LoopbackTestListener.ipv4()) {
+            port = reservation.getLocalPort();
+        }
         Path log=root.resolve("catalog-child.log");require(!Files.exists(log),"fresh child log required");
         ProcessBuilder builder=new ProcessBuilder("./productcatalogservice").directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
         builder.environment().clear();builder.environment().putAll(Map.of("PORT",Integer.toString(port),"DISABLE_PROFILER","1","ENABLE_TRACING","0","GOTRACEBACK","single"));
